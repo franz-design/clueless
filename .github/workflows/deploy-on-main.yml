@@ -1,0 +1,38 @@
+name: Deploy on main
+
+# After a successful GHCR build for a push to main, dispatch Promote with the
+# sha-<short> image tag so Dokploy pulls api + web-spa for that commit.
+# Put DOKPLOY_URL, DOKPLOY_API_KEY, and DOKPLOY_APPLICATIONS on the GitHub
+# Environment `production` (same secrets as Promote).
+
+on:
+  workflow_run:
+    workflows: [Build Docker to GHCR]
+    types: [completed]
+
+permissions:
+  actions: write
+
+jobs:
+  dispatch:
+    name: Dispatch Promote for main SHA
+    if: >-
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+    steps:
+      - name: Dispatch Promote with sha tag
+        run: |
+          set -euo pipefail
+
+          # docker/metadata-action type=sha → sha-<7-char> (matches GHCR tags)
+          version="sha-${HEAD_SHA:0:7}"
+          echo "Images for main@${version} are built. Dispatching Promote -> production."
+          gh workflow run promote.yml \
+            --repo "${GITHUB_REPOSITORY}" \
+            -f "environment=production" \
+            -f "version=${version}"

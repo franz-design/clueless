@@ -1,0 +1,77 @@
+import type { Side } from '../types'
+import { cn } from '@clueless/ui/lib/utils'
+
+export interface WordCardProps {
+  word: string
+  wordIndex: number
+  /** Side that validated the card, if any */
+  validatedBy: Side | null
+  /** Spymaster draft selection, or cards of the clue being guessed */
+  isSelected: boolean
+  isSelectable: boolean
+  onToggle?: (wordIndex: number) => void
+  className?: string
+}
+
+const VALIDATED_FACE_STYLES: Record<Side, string> = {
+  red: 'bg-red text-white border-red-dark',
+  blue: 'bg-blue text-white border-blue-dark',
+}
+
+const VALIDATED_LAYER_UNDER_STYLES: Record<Side, string> = {
+  red: 'border-red-dark bg-red-dark',
+  blue: 'border-blue-dark bg-blue-dark',
+}
+
+const FACE_STYLES = 'bg-primary text-primary-foreground border-primary-border'
+const SELECTED_FACE_STYLES = 'bg-white text-primary-foreground border-primary-foreground ring-2 ring-primary-foreground -translate-x-[2px] -translate-y-[2px]'
+const LAYER_UNDER_STYLES = 'border-primary-border bg-[#AEC0E0]'
+
+export function WordCard({
+  word,
+  wordIndex,
+  validatedBy,
+  isSelected,
+  isSelectable,
+  onToggle,
+  className,
+}: WordCardProps) {
+  const isClickable = isSelectable && validatedBy == null
+
+  const getFaceStyles = (): string => {
+    if (validatedBy)
+      return VALIDATED_FACE_STYLES[validatedBy]
+    return isSelected ? SELECTED_FACE_STYLES : FACE_STYLES
+  }
+
+  const handleToggle = (): void => {
+    if (isClickable)
+      onToggle?.(wordIndex)
+  }
+
+  return (
+    <div className="group relative" data-word-index={wordIndex}>
+      <div
+        className={cn(
+          'pointer-events-none absolute left-[4px] top-[4px] z-0 h-20 w-full rounded-[12px] border',
+          validatedBy ? VALIDATED_LAYER_UNDER_STYLES[validatedBy] : LAYER_UNDER_STYLES,
+        )}
+        aria-hidden
+      />
+      <button
+        type="button"
+        disabled={!isClickable}
+        aria-pressed={isClickable ? isSelected : undefined}
+        onClick={handleToggle}
+        className={cn(
+          'relative z-10 flex h-20 w-full flex-col items-center justify-center rounded-lg border p-3 text-center text-sm font-bold transition-all duration-200',
+          getFaceStyles(),
+          isClickable ? 'cursor-pointer hover:bg-white' : 'cursor-default',
+          className,
+        )}
+      >
+        <span className="line-clamp-3 leading-tight break-words">{word}</span>
+      </button>
+    </div>
+  )
+}
