@@ -157,7 +157,4 @@ jobs:
           DATABASE_USER: test_user
           DATABASE_PASSWORD: test_password
           DATABASE_NAME: test_db
-
-          BETTER_AUTH_SECRET: test_secret
-          TRUSTED_ORIGINS: '*'
           NODE_ENV: test
