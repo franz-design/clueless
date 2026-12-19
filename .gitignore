@@ -48,3 +48,5 @@ temp
 
 ./packages/openapi-generator/client
 openapi-ts-error-*
+# Playwright MCP screenshots and snapshots
+.playwright-mcp/

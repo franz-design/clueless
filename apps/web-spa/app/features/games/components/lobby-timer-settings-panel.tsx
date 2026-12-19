@@ -1,6 +1,5 @@
 import type { GameTimerSettings } from '../types'
 import { Switch } from '@clueless/ui/components/primitives/switch'
-import { useState } from 'react'
 import { NumberStepper, SettingRow } from './lobby-setting-controls'
 
 interface LobbyTimerSettingsPanelProps {
@@ -11,45 +10,33 @@ interface LobbyTimerSettingsPanelProps {
 const MIN_MINUTES = 1
 const MAX_MINUTES = 60
 
-function clampMinutes(minutes: number): number {
-  return Math.min(MAX_MINUTES, Math.max(MIN_MINUTES, minutes))
+export function readTimerMinutes(timerSettings: GameTimerSettings): number {
+  return Math.min(MAX_MINUTES, Math.max(MIN_MINUTES, Math.round(timerSettings.durationSeconds / 60)))
 }
 
 export function LobbyTimerSettingsPanel({
   timerSettings,
   onTimerChange,
 }: LobbyTimerSettingsPanelProps) {
-  const [timerEnabled, setTimerEnabled] = useState(timerSettings.isEnabled)
-  const [durationMinutes, setDurationMinutes] = useState(() => clampMinutes(Math.round(timerSettings.durationSeconds / 60)))
-
-  const emitSettings = (isEnabled: boolean, minutes: number): void => {
-    onTimerChange({ isEnabled, durationSeconds: clampMinutes(minutes) * 60 })
-  }
+  const durationMinutes = readTimerMinutes(timerSettings)
 
   return (
     <SettingRow label={<label htmlFor="game-timer-enabled">Limite par tour</label>}>
       <div className="flex items-center gap-2">
-        {timerEnabled && (
+        {timerSettings.isEnabled && (
           <NumberStepper
             label="Durée du tour en minutes"
             value={durationMinutes}
             min={MIN_MINUTES}
             max={MAX_MINUTES}
             suffix="min"
-            onChange={(value) => {
-              const minutes = clampMinutes(value)
-              setDurationMinutes(minutes)
-              emitSettings(timerEnabled, minutes)
-            }}
+            onChange={minutes => onTimerChange({ ...timerSettings, durationSeconds: Math.min(MAX_MINUTES, Math.max(MIN_MINUTES, minutes)) * 60 })}
           />
         )}
         <Switch
           id="game-timer-enabled"
-          checked={timerEnabled}
-          onCheckedChange={(checked) => {
-            setTimerEnabled(checked)
-            emitSettings(checked, durationMinutes)
-          }}
+          checked={timerSettings.isEnabled}
+          onCheckedChange={checked => onTimerChange({ isEnabled: checked, durationSeconds: durationMinutes * 60 })}
         />
       </div>
     </SettingRow>

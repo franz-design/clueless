@@ -23,7 +23,7 @@ export function SegmentedControl<Value extends string>({
   disabled = false,
 }: SegmentedControlProps<Value>) {
   return (
-    <div className="flex rounded-md border border-primary-border bg-primary p-0.5" role="radiogroup" aria-label={label}>
+    <div className="flex gap-1.5 rounded-md border border-primary-border bg-primary p-1" role="radiogroup" aria-label={label}>
       {options.map(option => (
         <button
           key={option.value}
@@ -36,7 +36,7 @@ export function SegmentedControl<Value extends string>({
             'flex-1 rounded-[5px] px-2 py-1 text-xs font-bold transition-colors disabled:opacity-50',
             value === option.value
               ? 'bg-blue-dark text-white shadow-[1px_1px_0_0_#243449]'
-              : 'text-primary-foreground hover:bg-white',
+              : 'bg-white/60 text-primary-foreground hover:bg-white',
           )}
         >
           {option.label}

@@ -39,7 +39,8 @@ const PLAY_MODE_HINTS: Record<PlayMode, string> = {
 
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value))
 
-export function LobbyRulesSettingsPanel({
+/** The one setting always in view: it decides the shape of the lobby. */
+export function LobbyPlayModeControl({
   rules,
   onRulesChange,
   isDisabled = false,
@@ -55,11 +56,22 @@ export function LobbyRulesSettingsPanel({
   }
 
   return (
+    <div className="flex flex-col gap-1">
+      <SegmentedControl label="Mode de jeu" options={PLAY_MODE_OPTIONS} value={playMode} onChange={handlePlayModeChange} disabled={isDisabled} />
+      <p className="text-xs text-muted-foreground">{PLAY_MODE_HINTS[playMode]}</p>
+    </div>
+  )
+}
+
+export function LobbyRulesSettingsPanel({
+  rules,
+  onRulesChange,
+  isDisabled = false,
+}: LobbyRulesSettingsPanelProps) {
+  const playMode = rules.playMode ?? 'teams'
+
+  return (
     <div className="flex flex-col gap-3">
-      <div className="flex flex-col gap-1">
-        <SegmentedControl label="Mode de jeu" options={PLAY_MODE_OPTIONS} value={playMode} onChange={handlePlayModeChange} disabled={isDisabled} />
-        <p className="text-xs text-muted-foreground">{PLAY_MODE_HINTS[playMode]}</p>
-      </div>
 
       <div className="flex flex-col gap-1">
         <span className="text-sm font-medium">Difficulté</span>
@@ -72,8 +84,7 @@ export function LobbyRulesSettingsPanel({
         />
         <p className="text-xs text-muted-foreground">
           Les agents voient
-          {' '}
-          <span className="font-mono font-bold tracking-wider text-primary-foreground">{DIFFICULTY_EXAMPLES[rules.difficulty]}</span>
+          <span className="ml-2 font-mono font-bold tracking-wider text-primary-foreground">{DIFFICULTY_EXAMPLES[rules.difficulty]}</span>
         </p>
       </div>
 

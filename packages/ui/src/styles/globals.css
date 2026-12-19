@@ -159,6 +159,18 @@
     @apply font-display min-h-screen bg-background text-foreground;
   }
 
+  /* Tailwind v4 leaves buttons on the default cursor: every clickable control gets the hand. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="radio"]:not(:disabled),
+  [role="tab"]:not(:disabled),
+  [role="switch"]:not(:disabled),
+  select:not(:disabled),
+  summary,
+  label[for] {
+    cursor: pointer;
+  }
+
   .bg-gradient-bg {
     background-image:
       radial-gradient(at 61% 77%, hsla(56,100%,66%,0.07) 0px, transparent 50%),

@@ -139,7 +139,7 @@ export function LobbyPlayersList({
                           type="button"
                           onClick={onBecomeSpy}
                           disabled={isBecomingSpy}
-                          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-bold text-white underline-offset-2 hover:underline disabled:opacity-60"
+                          className={cn('inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-bold transition-transform hover:-translate-y-px disabled:opacity-60', CHIP_STYLES[side])}
                         >
                           <HatGlasses className="size-3.5" />
                           {spies.length === 0 ? 'Devenir espion' : 'Prendre sa place'}
