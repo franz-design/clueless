@@ -12,19 +12,27 @@ export interface TurnIndicatorProps {
 const SIDE_LABELS: Record<Side, string> = {
   red: 'rouge',
   blue: 'bleue',
+  coop: 'coop',
 }
 
 const SIDE_BG_CLASSES: Record<Side, string> = {
   red: 'bg-red',
   blue: 'bg-blue',
+  coop: 'bg-blue',
 }
 
 const CLUE_BG_COLORS: Record<Side, string> = {
   red: 'bg-red-dark',
   blue: 'bg-blue-dark',
+  coop: 'bg-blue-dark',
 }
 
 function getPhaseMessage(round: RoundState): string {
+  if (round.rules.playMode === 'coop') {
+    if (round.phase === 'CLUE')
+      return 'L\'espion choisit ses cartes...'
+    return 'L\'agent cherche le mot'
+  }
   const sideLabel = SIDE_LABELS[round.currentTurn]
   if (round.phase === 'CLUE')
     return `L'espion de l'équipe ${sideLabel} choisit ses cartes...`

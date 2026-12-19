@@ -38,21 +38,24 @@ import { Round } from './entities/round.entity'
 import {
   buildHintPattern,
   canPerformAction,
+  canStartRound,
   checkGameOver,
   computeGameState,
   computeNextSpy,
   computeScores,
+  countSecretWordLetters,
   findRevealedClueEventIds,
   getOppositeSide,
   isGuessCorrect,
   validateClue,
+  WINNING_SCORE,
 } from './game-core.logic'
 import { GameEventType } from './game-event.types'
 import { Game } from './games.entity'
 import { GamesGateway } from './games.gateway'
 
 const STALE_UNFINISHED_GAME_MAX_AGE_HOURS = 24
-const MIN_PLAYERS_PER_GAME = 4
+const MIN_PLAYERS_PER_GAME = 2
 const MAX_PLAYERS_PER_GAME = 16
 const DEFAULT_MAX_PLAYERS_PER_GAME = 8
 
@@ -210,7 +213,7 @@ export class GamesService {
     game.isPublic = options?.isPublic ?? false
     game.maxPlayers = options?.maxPlayers ?? DEFAULT_MAX_PLAYERS_PER_GAME
     if (game.maxPlayers < MIN_PLAYERS_PER_GAME || game.maxPlayers > MAX_PLAYERS_PER_GAME) {
-      throw new BadRequestException('maxPlayers must be between 4 and 16')
+      throw new BadRequestException('maxPlayers must be between 2 and 16')
     }
     await this.em.persistAndFlush(game)
 
@@ -290,10 +293,13 @@ export class GamesService {
     await this.em.persistAndFlush(joinEvent)
     await this.emitTimelineItem(gameId, joinEvent)
 
-    const eventsAfterJoin = await this.loadGameEvents(gameId)
-    const stateAfterJoin = computeGameState(eventsAfterJoin)
+    let stateAfterJoin = computeGameState(await this.loadGameEvents(gameId))
+    if (stateAfterJoin.status === 'LOBBY' && stateAfterJoin.rulesSettings.playMode === 'coop') {
+      await this.assignPlayerToSide({ game, playerId, playerName: normalizedPseudo, side: 'coop' })
+      stateAfterJoin = computeGameState(await this.loadGameEvents(gameId))
+    }
     await this.emitGameState(gameId, stateAfterJoin)
-    const gameState = this.buildGameStateResponseFromComputed(stateAfterJoin, eventsAfterJoin, playerId)
+    const gameState = this.buildGameStateResponseFromComputed(stateAfterJoin, await this.loadGameEvents(gameId), playerId)
     return { gameState, playerId }
   }
 
@@ -372,6 +378,7 @@ export class GamesService {
 
     if (state.status !== 'LOBBY')
       throw new BadRequestException('Team choice is only available in the lobby')
+    this.assertSideMatchesPlayMode(state.rulesSettings.playMode, data.side)
 
     const gameEvent = new GameEvent()
     gameEvent.game = game
@@ -412,6 +419,7 @@ export class GamesService {
       throw new BadRequestException('Player not in game')
     if (player.side)
       throw new BadRequestException('Player already has a team')
+    this.assertSideMatchesPlayMode(state.currentRound?.rules.playMode ?? state.rulesSettings.playMode, side)
 
     const gameEvent = new GameEvent()
     gameEvent.game = game
@@ -444,6 +452,8 @@ export class GamesService {
 
     if (state.status !== 'LOBBY')
       throw new BadRequestException('Teams can only be shuffled in the lobby')
+    if (state.rulesSettings.playMode === 'coop')
+      throw new BadRequestException('Teams cannot be shuffled in cooperative mode')
 
     const roster = [...state.players]
     if (roster.length === 0)
@@ -493,8 +503,7 @@ export class GamesService {
     const player = state.players.find(p => p.id === playerId)
     if (!player)
       throw new BadRequestException('Player not in game')
-    if (!player.side)
-      throw new BadRequestException('Player must choose a side first')
+    const side = await this.ensurePlayerSideForSpy({ game, state, player })
 
     const gameEvent = new GameEvent()
     gameEvent.game = game
@@ -502,7 +511,7 @@ export class GamesService {
     gameEvent.payload = {
       playerId,
       playerName: player.name,
-      side: player.side,
+      side,
     }
     gameEvent.triggeredBy = playerId
     await this.em.persistAndFlush(gameEvent)
@@ -528,8 +537,7 @@ export class GamesService {
     const player = state.players.find(p => p.id === targetPlayerId)
     if (!player)
       throw new BadRequestException('Player not in game')
-    if (!player.side)
-      throw new BadRequestException('Player must choose a side first')
+    const side = await this.ensurePlayerSideForSpy({ game, state, player })
 
     const gameEvent = new GameEvent()
     gameEvent.game = game
@@ -537,7 +545,7 @@ export class GamesService {
     gameEvent.payload = {
       playerId: targetPlayerId,
       playerName: player.name,
-      side: player.side,
+      side,
     }
     gameEvent.triggeredBy = targetPlayerId
     await this.em.persistAndFlush(gameEvent)
@@ -589,13 +597,21 @@ export class GamesService {
     if (state.status !== 'LOBBY')
       throw new BadRequestException('Rules settings can only be changed in the lobby')
 
-    const { attemptsCount, difficulty, minCardsPerClue, spyRotation } = data
+    const { attemptsCount, difficulty, minCardsPerClue, spyRotation, playMode } = data
     await this.persistEvent({
       game,
       eventType: GameEventType.GAME_RULES_SETTINGS,
-      payload: { attemptsCount, difficulty, minCardsPerClue, spyRotation },
+      payload: {
+        attemptsCount,
+        difficulty,
+        minCardsPerClue,
+        spyRotation: playMode === 'coop' ? true : spyRotation,
+        playMode,
+      },
       triggeredBy: null,
     })
+    if (playMode === 'coop')
+      await this.assignAllPlayersToCoop(game)
     return this.emitAndBuildResponse(gameId)
   }
 
@@ -615,6 +631,8 @@ export class GamesService {
 
     if (state.status === 'PLAYING')
       throw new BadRequestException('Round already in progress')
+    if (!canStartRound(state))
+      throw new BadRequestException('The lobby is not ready to start')
 
     if (data?.timerSettings) {
       if (state.status !== 'LOBBY')
@@ -646,7 +664,9 @@ export class GamesService {
     })
     const words = wordsResult.map(w => w.label)
     const order = state.currentRound ? state.currentRound.order + 1 : 1
-    const startingSide: Side = order % 2 === 0 ? 'blue' : 'red'
+    const startingSide: Side = state.rulesSettings.playMode === 'coop'
+      ? 'coop'
+      : (order % 2 === 0 ? 'blue' : 'red')
     const turnStartedAt = this.buildTurnStartedAt(state)
 
     const round = new Round()
@@ -713,7 +733,7 @@ export class GamesService {
           wordIndices: data.wordIndices,
           words: data.wordIndices.map(index => round.words[index]),
           secretWord,
-          letterCount: secretWord.replaceAll('-', '').length,
+          letterCount: countSecretWordLetters(secretWord),
           pattern: buildHintPattern({ secretWord, difficulty: round.rules.difficulty }),
           turnStartedAt: this.buildTurnStartedAt(state),
         },
@@ -772,7 +792,7 @@ export class GamesService {
           triggeredBy: playerId,
         })
       }
-      else if (guessingPhase === 'STEAL') {
+      else if (guessingPhase === 'STEAL' || round.rules.playMode === 'coop') {
         await this.resolveClue({ game, roundEntity, state, outcome: 'failed', validatedBy: null, triggeredBy: playerId })
       }
       else if (clue.attemptsRemaining <= 1) {
@@ -785,11 +805,34 @@ export class GamesService {
     })
   }
 
+  async passGuess(gameId: string, playerId: string): Promise<GameStateResponse> {
+    this.assertPlayerCanMutate(playerId)
+    return this.runExclusive(gameId, async () => {
+      const game = await this.findGameOrThrow(gameId)
+      await this.enforceTurnTimerIfExpired(gameId)
+      const state = computeGameState(await this.loadGameEvents(gameId))
+
+      if (!canPerformAction(state, { type: 'passGuess' }, playerId))
+        throw new ForbiddenException('Cannot pass')
+
+      const round = state.currentRound!
+      const roundEntity = await this.findRoundOrThrow(round.id)
+      if (round.phase === 'GUESS' && round.rules.playMode !== 'coop')
+        await this.startSteal({ game, roundEntity, state, reason: 'PASS' })
+      else
+        await this.resolveClue({ game, roundEntity, state, outcome: 'failed', validatedBy: null, triggeredBy: playerId })
+
+      const response = await this.emitAndBuildResponse(gameId, playerId)
+      this.syncTurnTimer(gameId)
+      return response
+    })
+  }
+
   private async startSteal({ game, roundEntity, state, reason }: {
     game: Game
     roundEntity: Round
     state: GameState
-    reason: 'ATTEMPTS_EXHAUSTED' | 'TIMER'
+    reason: 'ATTEMPTS_EXHAUSTED' | 'TIMER' | 'PASS'
   }): Promise<void> {
     await this.persistEvent({
       game,
@@ -844,6 +887,8 @@ export class GamesService {
       wordCount: round.words.length,
       minCardsPerClue: round.rules.minCardsPerClue,
       validatedCards: round.validatedCards,
+      resolvedClues: round.resolvedClues,
+      playMode: round.rules.playMode,
     })
 
     if (gameOver.isOver) {
@@ -1005,14 +1050,11 @@ export class GamesService {
 
   private mapEventToTimelineItem(
     event: GameEvent,
-    { viewerId, revealedClueEventIds }: { viewerId?: string, revealedClueEventIds: Set<string> },
+    { viewerId: _viewerId, revealedClueEventIds: _revealedClueEventIds }: { viewerId?: string, revealedClueEventIds: Set<string> },
   ): TimelineItemResponse {
     const type = event.eventType === GameEventType.CHAT_MESSAGE ? 'chat' : 'event'
-    const isSecretHidden = event.eventType === GameEventType.CLUE_GIVEN
-      && !revealedClueEventIds.has(event.id)
-      && !this.canSeeSecretWord(viewerId, event.triggeredBy)
     const { secretWord: _secretWord, ...publicPayload } = event.payload
-    const payload = isSecretHidden ? publicPayload : event.payload
+    const payload = event.eventType === GameEventType.CLUE_GIVEN ? publicPayload : event.payload
 
     return {
       id: event.id,
@@ -1165,7 +1207,10 @@ export class GamesService {
 
     const game = await this.findGameOrThrow(gameId)
     const roundEntity = await this.findRoundOrThrow(round.id)
-    if (round.phase === 'GUESS') {
+    if (round.phase === 'GUESS' && round.rules.playMode === 'coop') {
+      await this.resolveClue({ game, roundEntity, state, outcome: 'failed', validatedBy: null, triggeredBy: null, reason: 'TIMER' })
+    }
+    else if (round.phase === 'GUESS') {
       await this.startSteal({ game, roundEntity, state, reason: 'TIMER' })
     }
     else if (round.phase === 'STEAL') {
@@ -1176,7 +1221,7 @@ export class GamesService {
         game,
         round: roundEntity,
         eventType: GameEventType.TURN_PASSED,
-        payload: { nextTurn: getOppositeSide(round.currentTurn), reason: 'TIMER', nextTurnStartedAt: this.buildTurnStartedAt(state) },
+        payload: { nextTurn: round.rules.playMode === 'coop' ? 'coop' : getOppositeSide(round.currentTurn), reason: 'TIMER', nextTurnStartedAt: this.buildTurnStartedAt(state) },
         triggeredBy: null,
       })
       await this.endTurn({ game, roundEntity, endedSide: round.currentTurn })
@@ -1241,8 +1286,52 @@ export class GamesService {
       currentClue: currentClue ? mapCurrentClue(currentClue) : null,
       validatedCards,
       resolvedClues: resolvedClues.map(({ spyId: _spyId, ...resolvedClue }) => resolvedClue),
-      scores: computeScores(validatedCards),
+      scores: computeScores(resolvedClues),
       remainingCount: round.words.length - validatedCards.length,
+      winningScore: WINNING_SCORE,
     }
+  }
+
+  private assertSideMatchesPlayMode(playMode: GameState['rulesSettings']['playMode'], side: Side): void {
+    if (playMode === 'coop' && side !== 'coop')
+      throw new BadRequestException('Cooperative mode only uses the coop side')
+    if (playMode === 'teams' && side === 'coop')
+      throw new BadRequestException('Teams mode only uses red or blue')
+  }
+
+  private async assignPlayerToSide({ game, playerId, playerName, side }: {
+    game: Game
+    playerId: string
+    playerName: string
+    side: Side
+  }): Promise<void> {
+    await this.persistEvent({
+      game,
+      eventType: GameEventType.PLAYER_CHOSE_SIDE,
+      payload: { playerId, playerName, side },
+      triggeredBy: playerId,
+    })
+  }
+
+  private async assignAllPlayersToCoop(game: Game): Promise<void> {
+    const state = computeGameState(await this.loadGameEvents(game.id))
+    for (const player of state.players) {
+      if (player.side === 'coop')
+        continue
+      await this.assignPlayerToSide({ game, playerId: player.id, playerName: player.name, side: 'coop' })
+    }
+  }
+
+  private async ensurePlayerSideForSpy({ game, state, player }: {
+    game: Game
+    state: GameState
+    player: GameState['players'][number]
+  }): Promise<Side> {
+    if (player.side)
+      return player.side
+    if (state.rulesSettings.playMode !== 'coop')
+      throw new BadRequestException('Player must choose a side first')
+    await this.assignPlayerToSide({ game, playerId: player.id, playerName: player.name, side: 'coop' })
+    return 'coop'
   }
 }

@@ -16,15 +16,17 @@ export interface WordCardProps {
 const VALIDATED_FACE_STYLES: Record<Side, string> = {
   red: 'bg-red text-white border-red-dark',
   blue: 'bg-blue text-white border-blue-dark',
+  coop: 'bg-blue text-white border-blue-dark',
 }
 
 const VALIDATED_LAYER_UNDER_STYLES: Record<Side, string> = {
   red: 'border-red-dark bg-red-dark',
   blue: 'border-blue-dark bg-blue-dark',
+  coop: 'border-blue-dark bg-blue-dark',
 }
 
 const FACE_STYLES = 'bg-primary text-primary-foreground border-primary-border'
-const SELECTED_FACE_STYLES = 'bg-white text-primary-foreground border-primary-foreground ring-2 ring-primary-foreground -translate-x-[2px] -translate-y-[2px]'
+const SELECTED_FACE_STYLES = 'bg-white text-primary-foreground border-primary-foreground ring-2 ring-inset ring-primary-foreground'
 const LAYER_UNDER_STYLES = 'border-primary-border bg-[#AEC0E0]'
 
 export function WordCard({

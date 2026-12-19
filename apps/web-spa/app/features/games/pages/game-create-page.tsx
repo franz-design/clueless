@@ -25,7 +25,7 @@ import {
 const createGameSchema = z.object({
   pseudo: z.string().min(1, 'Le pseudo est requis').max(100, 'Maximum 100 caractères'),
   isPublic: z.boolean(),
-  maxPlayers: z.coerce.number().int().min(4, 'Minimum 4 joueurs').max(16, 'Maximum 16 joueurs'),
+  maxPlayers: z.coerce.number().int().min(2, 'Minimum 2 joueurs').max(16, 'Maximum 16 joueurs'),
 })
 
 type CreateGameFormData = z.infer<typeof createGameSchema>
@@ -147,7 +147,7 @@ export default function GameCreatePage() {
                           <Input
                             id="maxPlayers"
                             type="number"
-                            min={4}
+                            min={2}
                             max={16}
                             {...field}
                             value={typeof field.value === 'number' ? field.value : ''}

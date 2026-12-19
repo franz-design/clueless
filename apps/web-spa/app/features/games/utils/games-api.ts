@@ -55,11 +55,11 @@ export interface GamesApiClient {
   kickPlayer: (gameId: string, playerId: string, creatorToken: string) => Promise<GameState>
   designatePlayerAsSpy: (gameId: string, playerId: string, creatorToken: string) => Promise<GameState>
   leaveGame: (gameId: string) => Promise<GameState>
-  chooseSide: (gameId: string, side: 'red' | 'blue') => Promise<GameState>
+  chooseSide: (gameId: string, side: 'red' | 'blue' | 'coop') => Promise<GameState>
   assignPlayerSideByCreator: (
     gameId: string,
     targetPlayerId: string,
-    side: 'red' | 'blue',
+    side: 'red' | 'blue' | 'coop',
     creatorToken: string,
   ) => Promise<GameState>
   shuffleLobbyTeams: (gameId: string, creatorToken: string) => Promise<GameState>
@@ -87,6 +87,7 @@ export interface GamesApiClient {
   setRulesSettings: (gameId: string, creatorToken: string, rules: GameRules) => Promise<GameState>
   giveClue: (gameId: string, wordIndices: number[], secretWord: string) => Promise<GameState>
   submitGuess: (gameId: string, guess: string) => Promise<GameState>
+  passGuess: (gameId: string) => Promise<GameState>
   restartGame: (gameId: string) => Promise<GameState>
   sendChatMessage: (gameId: string, content: string) => Promise<void>
   getTimeline: (gameId: string, pageSize?: number, offset?: number, roundId?: string | null) => Promise<TimelineResponse>
@@ -163,7 +164,7 @@ export function createGamesApiClient(playerId: string): GamesApiClient {
       return handleResponse<GameState>(response)
     },
 
-    async chooseSide(gameId: string, side: 'red' | 'blue') {
+    async chooseSide(gameId: string, side: 'red' | 'blue' | 'coop') {
       const response = await fetch(
         `${baseUrl}/api/games/${gameId}/players/me/side`,
         {
@@ -179,7 +180,7 @@ export function createGamesApiClient(playerId: string): GamesApiClient {
     async assignPlayerSideByCreator(
       gameId: string,
       targetPlayerId: string,
-      side: 'red' | 'blue',
+      side: 'red' | 'blue' | 'coop',
       creatorToken: string,
     ) {
       const response = await fetch(
@@ -296,6 +297,18 @@ export function createGamesApiClient(playerId: string): GamesApiClient {
           method: 'POST',
           headers: headers({}),
           body: JSON.stringify({ guess }),
+          credentials: 'include',
+        },
+      )
+      return handleResponse<GameState>(response)
+    },
+
+    async passGuess(gameId: string) {
+      const response = await fetch(
+        `${baseUrl}/api/games/${gameId}/rounds/current/pass`,
+        {
+          method: 'POST',
+          headers: headers({}),
           credentials: 'include',
         },
       )

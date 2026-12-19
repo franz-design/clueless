@@ -38,7 +38,7 @@ export function GamePendingPlayersDropdown({
       side,
     }: {
       targetPlayerId: string
-      side: 'red' | 'blue'
+      side: 'red' | 'blue' | 'coop'
     }) => api.assignPlayerSideByCreator(gameId, targetPlayerId, side, creatorToken),
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['gameState', gameId, playerId] })
@@ -79,30 +79,45 @@ export function GamePendingPlayersDropdown({
               className="flex flex-col gap-2 rounded-md border border-border p-2"
             >
               <span className="truncate text-sm font-medium">{p.name}</span>
-              <div className="flex gap-2">
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="red"
-                  className="flex-1"
-                  disabled={isPending}
-                  onClick={() =>
-                    assignSide({ targetPlayerId: p.id, side: 'red' })}
-                >
-                  Rouge
-                </Button>
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="blue"
-                  className="flex-1"
-                  disabled={isPending}
-                  onClick={() =>
-                    assignSide({ targetPlayerId: p.id, side: 'blue' })}
-                >
-                  Bleue
-                </Button>
-              </div>
+              {gameState.rulesSettings.playMode === 'coop'
+                ? (
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="blue"
+                      disabled={isPending}
+                      onClick={() =>
+                        assignSide({ targetPlayerId: p.id, side: 'coop' })}
+                    >
+                      Rejoindre l’équipe
+                    </Button>
+                  )
+                : (
+                    <div className="flex gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="red"
+                        className="flex-1"
+                        disabled={isPending}
+                        onClick={() =>
+                          assignSide({ targetPlayerId: p.id, side: 'red' })}
+                      >
+                        Rouge
+                      </Button>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="blue"
+                        className="flex-1"
+                        disabled={isPending}
+                        onClick={() =>
+                          assignSide({ targetPlayerId: p.id, side: 'blue' })}
+                      >
+                        Bleue
+                      </Button>
+                    </div>
+                  )}
             </li>
           ))}
         </ul>

@@ -1,11 +1,14 @@
-import type { GameEventInput, GameState, GameStatePlayer, ValidatedCard } from './game-core.types'
+import type { GameEventInput, GameState, GameStatePlayer, ResolvedClue, ValidatedCard } from './game-core.types'
 import type { GameRules, RoundPhase } from './game-event.types'
 import {
   buildHintPattern,
   canPerformAction,
+  canStartRound,
   checkGameOver,
+  computeCluePoints,
   computeGameState,
   computeNextSpy,
+  computeScores,
   findRevealedClueEventIds,
   isGuessCorrect,
   normalizeWord,
@@ -133,7 +136,7 @@ describe('game-core.logic', () => {
       expect(actual).toEqual({ isValid: true })
     })
 
-    it('should reject a grid label ignoring case and accents', () => {
+    it('should reject a word shorter than 5 letters', () => {
       const actual = validateClue({
         words: inputWords,
         validatedCards: [],
@@ -141,39 +144,80 @@ describe('game-core.logic', () => {
         wordIndices: [3, 4],
         secretWord: 'ETE',
       })
+      expect(actual).toEqual({ isValid: false, error: 'SECRET_WORD_TOO_SHORT' })
+    })
+
+    it('should reject a grid label ignoring case and accents', () => {
+      const actual = validateClue({
+        words: inputWords,
+        validatedCards: [],
+        minCardsPerClue: 2,
+        wordIndices: [3, 4],
+        secretWord: 'POMME',
+      })
       expect(actual).toEqual({ isValid: false, error: 'SECRET_WORD_IN_GRID' })
     })
   })
 
+  describe('computeCluePoints', () => {
+    it('should score more for extra cards and a longer word', () => {
+      expect(computeCluePoints({ cardCount: 2, letterCount: 5 })).toBe(9)
+      expect(computeCluePoints({ cardCount: 3, letterCount: 7 })).toBe(13)
+      expect(computeCluePoints({ cardCount: 4, letterCount: 10 })).toBe(18)
+    })
+
+    it('should cap the letter contribution so one clue cannot win alone', () => {
+      expect(computeCluePoints({ cardCount: 9, letterCount: 20 })).toBe(30)
+    })
+  })
+
+  describe('computeScores', () => {
+    it('should add clue points to the side that validated the cards', () => {
+      const actual = computeScores([
+        { spyId: 'r', clueSide: 'red', wordIndices: [0, 1], outcome: 'found', validatedBy: 'red', secretWord: 'fruit' },
+        { spyId: 'r', clueSide: 'red', wordIndices: [2, 3, 4], outcome: 'stolen', validatedBy: 'blue', secretWord: 'baguette' },
+        { spyId: 'b', clueSide: 'blue', wordIndices: [5, 6], outcome: 'failed', validatedBy: null, secretWord: null },
+      ])
+      expect(actual).toEqual({ red: 9, blue: 14, coop: 0 })
+    })
+  })
+
   describe('checkGameOver', () => {
-    const buildCards = (side: 'red' | 'blue', indices: number[]): ValidatedCard[] =>
+    const buildCards = (side: 'red' | 'blue' | 'coop', indices: number[]): ValidatedCard[] =>
       indices.map(wordIndex => ({ wordIndex, side }))
 
-    it('should continue while the trailing side can still catch up', () => {
+    const foundClue = (side: 'red' | 'blue' | 'coop', indices: number[], secretWord: string): ResolvedClue => ({
+      spyId: 'spy',
+      clueSide: side === 'blue' ? 'red' : side,
+      wordIndices: indices,
+      outcome: side === 'blue' ? 'stolen' : 'found',
+      validatedBy: side,
+      secretWord,
+    })
+
+    it('should continue while no side has reached the winning score', () => {
       const actual = checkGameOver({
         wordCount: 25,
         minCardsPerClue: 2,
-        validatedCards: [...buildCards('red', [0, 1, 2]), ...buildCards('blue', [3])],
+        validatedCards: [...buildCards('red', [0, 1]), ...buildCards('blue', [2, 3, 4])],
+        resolvedClues: [foundClue('red', [0, 1], 'fruit'), foundClue('blue', [2, 3, 4], 'baguette')],
+        playMode: 'teams',
       })
-      expect(actual).toEqual({ isOver: false, winningSide: null, isDraw: false, scores: { red: 3, blue: 1 } })
+      expect(actual).toEqual({ isOver: false, winningSide: null, isDraw: false, scores: { red: 9, blue: 14, coop: 0 } })
     })
 
-    it('should end when one side leads by more than the remaining cards', () => {
+    it('should end as soon as a side reaches 40 points', () => {
       const actual = checkGameOver({
-        wordCount: 10,
+        wordCount: 25,
         minCardsPerClue: 2,
-        validatedCards: [...buildCards('blue', [0, 1, 2, 3, 4, 5]), ...buildCards('red', [6])],
+        validatedCards: buildCards('red', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]),
+        resolvedClues: [
+          foundClue('red', [0, 1, 2, 3, 4], 'abcdefghijkl'),
+          foundClue('red', [5, 6, 7, 8, 9], 'mnopqrstuvwx'),
+        ],
+        playMode: 'teams',
       })
-      expect(actual).toEqual({ isOver: true, winningSide: 'blue', isDraw: false, scores: { red: 1, blue: 6 } })
-    })
-
-    it('should continue when the lead equals the remaining cards', () => {
-      const actual = checkGameOver({
-        wordCount: 10,
-        minCardsPerClue: 2,
-        validatedCards: buildCards('red', [0, 1, 2, 3, 4]),
-      })
-      expect(actual.isOver).toBe(false)
+      expect(actual).toEqual({ isOver: true, winningSide: 'red', isDraw: false, scores: { red: 44, blue: 0, coop: 0 } })
     })
 
     it('should end on the best score when fewer cards remain than the minimum per clue', () => {
@@ -181,17 +225,77 @@ describe('game-core.logic', () => {
         wordCount: 10,
         minCardsPerClue: 3,
         validatedCards: [...buildCards('red', [0, 1, 2, 3, 4]), ...buildCards('blue', [5, 6, 7])],
+        resolvedClues: [foundClue('red', [0, 1, 2, 3, 4], 'fruit'), foundClue('blue', [5, 6, 7], 'fruit')],
+        playMode: 'teams',
       })
-      expect(actual).toEqual({ isOver: true, winningSide: 'red', isDraw: false, scores: { red: 5, blue: 3 } })
+      expect(actual).toEqual({ isOver: true, winningSide: 'red', isDraw: false, scores: { red: 15, blue: 11, coop: 0 } })
     })
 
     it('should end on a draw when scores are equal and cards run out', () => {
       const actual = checkGameOver({
-        wordCount: 9,
+        wordCount: 4,
         minCardsPerClue: 2,
-        validatedCards: [...buildCards('red', [0, 1, 2, 3]), ...buildCards('blue', [4, 5, 6, 7])],
+        validatedCards: [...buildCards('red', [0, 1]), ...buildCards('blue', [2, 3])],
+        resolvedClues: [foundClue('red', [0, 1], 'fruit'), foundClue('blue', [2, 3], 'fruit')],
+        playMode: 'teams',
       })
-      expect(actual).toEqual({ isOver: true, winningSide: null, isDraw: true, scores: { red: 4, blue: 4 } })
+      expect(actual).toEqual({ isOver: true, winningSide: null, isDraw: true, scores: { red: 9, blue: 9, coop: 0 } })
+    })
+
+    it('should let the coop pair win at 40 points', () => {
+      const actual = checkGameOver({
+        wordCount: 25,
+        minCardsPerClue: 2,
+        validatedCards: buildCards('coop', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9]),
+        resolvedClues: [
+          foundClue('coop', [0, 1, 2, 3, 4], 'abcdefghijkl'),
+          foundClue('coop', [5, 6, 7, 8, 9], 'mnopqrstuvwx'),
+        ],
+        playMode: 'coop',
+      })
+      expect(actual).toEqual({ isOver: true, winningSide: 'coop', isDraw: false, scores: { red: 0, blue: 0, coop: 44 } })
+    })
+
+    it('should make the coop pair lose when the grid runs out before 40', () => {
+      const actual = checkGameOver({
+        wordCount: 4,
+        minCardsPerClue: 2,
+        validatedCards: buildCards('coop', [0, 1, 2]),
+        resolvedClues: [foundClue('coop', [0, 1, 2], 'fruit')],
+        playMode: 'coop',
+      })
+      expect(actual).toEqual({ isOver: true, winningSide: null, isDraw: false, scores: { red: 0, blue: 0, coop: 11 } })
+    })
+  })
+
+  describe('canStartRound', () => {
+    it('should require two teams with a spy each in teams mode', () => {
+      const state: GameState = {
+        status: 'LOBBY',
+        rulesSettings: { attemptsCount: 3, difficulty: 'medium', minCardsPerClue: 2, spyRotation: false, playMode: 'teams' },
+        players: [
+          { id: 'r1', name: 'A', side: 'red', isSpy: true },
+          { id: 'b1', name: 'B', side: 'blue', isSpy: true },
+        ],
+      }
+      expect(canStartRound(state)).toBe(true)
+    })
+
+    it('should require exactly two players and one spy in coop mode', () => {
+      const rules: GameRules = { attemptsCount: 3, difficulty: 'medium', minCardsPerClue: 2, spyRotation: true, playMode: 'coop' }
+      expect(canStartRound({
+        status: 'LOBBY',
+        rulesSettings: rules,
+        players: [
+          { id: 'p1', name: 'A', side: 'coop', isSpy: true },
+          { id: 'p2', name: 'B', side: 'coop', isSpy: false },
+        ],
+      })).toBe(true)
+      expect(canStartRound({
+        status: 'LOBBY',
+        rulesSettings: rules,
+        players: [{ id: 'p1', name: 'A', side: 'coop', isSpy: true }],
+      })).toBe(false)
     })
   })
 
@@ -227,7 +331,7 @@ describe('game-core.logic', () => {
   })
 
   describe('computeGameState', () => {
-    const inputRules: GameRules = { attemptsCount: 2, difficulty: 'easy', minCardsPerClue: 2, spyRotation: false }
+    const inputRules: GameRules = { attemptsCount: 2, difficulty: 'easy', minCardsPerClue: 2, spyRotation: false, playMode: 'teams' }
     const inputWords = ['pomme', 'banane', 'mer', 'soleil', 'lune', 'chat']
     let eventCounter = 0
 
@@ -275,7 +379,7 @@ describe('game-core.logic', () => {
 
     it('should default the game rules in the lobby', () => {
       const actual = computeGameState([buildEvent(GameEventType.GAME_CREATED, { creatorPseudo: 'Alice', creatorToken: 't' })])
-      expect(actual.rulesSettings).toEqual({ attemptsCount: 3, difficulty: 'medium', minCardsPerClue: 2, spyRotation: false })
+      expect(actual.rulesSettings).toEqual({ attemptsCount: 3, difficulty: 'medium', minCardsPerClue: 2, spyRotation: false, playMode: 'teams' })
     })
 
     it('should apply host rules settings', () => {
@@ -440,7 +544,7 @@ describe('game-core.logic', () => {
   describe('canPerformAction', () => {
     const buildState = (phase: RoundPhase, attemptsRemaining = 2): GameState => ({
       status: 'PLAYING',
-      rulesSettings: { attemptsCount: 2, difficulty: 'medium', minCardsPerClue: 2, spyRotation: false },
+      rulesSettings: { attemptsCount: 2, difficulty: 'medium', minCardsPerClue: 2, spyRotation: false, playMode: 'teams' },
       players: [
         { id: 'red-spy', name: 'A', side: 'red', isSpy: true },
         { id: 'red-op', name: 'B', side: 'red', isSpy: false },
@@ -451,7 +555,7 @@ describe('game-core.logic', () => {
         id: 'r1',
         words: ['a', 'b', 'c'],
         order: 1,
-        rules: { attemptsCount: 2, difficulty: 'medium', minCardsPerClue: 2, spyRotation: false },
+        rules: { attemptsCount: 2, difficulty: 'medium', minCardsPerClue: 2, spyRotation: false, playMode: 'teams' },
         currentTurn: 'red',
         phase,
         currentClue: phase === 'CLUE'
@@ -504,6 +608,14 @@ describe('game-core.logic', () => {
     it('should deny any action outside a playing game', () => {
       const state = { ...buildState('CLUE'), status: 'FINISHED' as const }
       expect(canPerformAction(state, { type: 'giveClue' }, 'red-spy')).toBe(false)
+    })
+
+    it.each([
+      ['red-op', true],
+      ['red-spy', false],
+      ['blue-op', false],
+    ])('passGuess in GUESS phase: %s → %s', (inputPlayerId, expected) => {
+      expect(canPerformAction(buildState('GUESS'), { type: 'passGuess' }, inputPlayerId)).toBe(expected)
     })
   })
 })

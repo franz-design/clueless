@@ -2,7 +2,17 @@
 
 Project history, newest first.
 
+## 2026-12-19
+
+- Secret words need at least 5 letters. Agents can pass. The author sees their word only by hovering it, never in the timeline.
+- Scoring is now points (`cards × 2 + min(letters, 12)`); first to 40 wins. Team gauges fill with flying stars.
+- Play scene: vertical side-colored gauges with a white surround, and each validated card sends a `+2` of that side’s color along a slower ease-in-out arc. The gauges sit inside the team cards, and the `+2` tokens are small team-colored coins.
+- The end-of-game recap opens in a white modal after the gauge fills, and can be reopened from the header.
+- Added a two-player cooperative mode: shared score, no steal, spy rotation always on.
+- In-game rules panel.
+
 ## 2026-12-13
+
 
 - Renamed the app to **Clueless**: `@clueless/*` package scope, `clueless_*` localStorage keys (existing browser sessions are dropped), database `clueless` in the env examples, Swagger title, Docker image names, docs. The home page now opens with a short summary of the rules.
 - SPA reworked for reverse play: multi-card selection with a secret-word form and pattern preview, guess panel where the word is typed straight into the pattern boxes (attempts left, steal banner, wrong guesses), scores per team, end screen with draws and a recap of found and stolen words, and a lobby panel for the game rules.

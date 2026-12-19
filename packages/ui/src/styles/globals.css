@@ -266,6 +266,33 @@
       transform: scale(1);
     }
   }
+  .score-token {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 1.35rem;
+    height: 1.35rem;
+    border-radius: 9999px;
+    border-width: 1px;
+    border-style: solid;
+    color: #fff;
+    font-size: 0.62rem;
+    font-weight: 800;
+    line-height: 1;
+    letter-spacing: -0.03em;
+    transform: translate(-50%, -50%);
+    will-change: left, top, opacity;
+  }
+  .score-token-red {
+    background: var(--red);
+    border-color: var(--red-dark);
+    box-shadow: 2px 2px 0 0 #A11734;
+  }
+  .score-token-blue {
+    background: var(--blue);
+    border-color: var(--blue-dark);
+    box-shadow: 2px 2px 0 0 #42689F;
+  }
   .wiggle {
     animation: wiggle 5s ease-in-out infinite;
   }

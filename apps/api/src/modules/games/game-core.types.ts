@@ -94,6 +94,7 @@ export interface GameState {
 export interface Scores {
   red: number
   blue: number
+  coop: number
 }
 
 export interface GameOverResult {
@@ -106,3 +107,4 @@ export interface GameOverResult {
 export type GameAction
   = | { type: 'giveClue' }
     | { type: 'submitGuess' }
+    | { type: 'passGuess' }

@@ -14,7 +14,7 @@ Computed `status`: `LOBBY` → `PLAYING` → `FINISHED`. **Restart** (`POST /api
 { "pseudo": "Alice", "isPublic": false, "maxPlayers": 8 }
 ```
 
-`isPublic` and `maxPlayers` (4–16) are optional. Response includes `game`, `creatorToken`, `playerId`, and `gameState`.
+`isPublic` and `maxPlayers` (2–16) are optional. Response includes `game`, `creatorToken`, `playerId`, and `gameState`.
 
 **Join** `POST /api/games/:id/join` with `{ "pseudo": "Bob" }` → `playerId` + `gameState`.
 
@@ -24,9 +24,9 @@ SPA routes: `/` (home), `/games/new`, `/games/join`, `/games/:gameId/join` (link
 
 ## Lobby
 
-Players pick a **side** (`PATCH /api/games/:id/players/me/side`). They can designate themselves **spymaster** (`PATCH .../players/me/spy`). The host can designate another player (`PATCH .../players/:playerId/spy` + `creatorToken`), **shuffle** teams, **kick**, and set **timer** and **rules** settings (`PATCH .../creator/rules`: `attemptsCount`, `difficulty`, `minCardsPerClue`, `spyRotation`; see [rules.md](./rules.md)).
+Players pick a **side** (`PATCH /api/games/:id/players/me/side`). They can designate themselves **spymaster** (`PATCH .../players/me/spy`). The host can designate another player (`PATCH .../players/:playerId/spy` + `creatorToken`), **shuffle** teams, **kick**, and set **timer** and **rules** settings (`PATCH .../creator/rules`: `playMode`, `attemptsCount`, `difficulty`, `minCardsPerClue`, `spyRotation`; see [rules.md](./rules.md)).
 
-The SPA enables start when each side has ≥1 player and a spymaster (`canStartGame`). The API `POST /api/games/:id/rounds/start` is allowed for any non-spectator `playerId` while no round is in progress.
+The SPA enables start when the lobby is ready (`canStartGame`): teams need a player and a spymaster on each side; coop needs exactly two players and one spymaster. The API `POST /api/games/:id/rounds/start` applies the same check.
 
 Start body (all optional):
 
@@ -45,11 +45,12 @@ Late joiners during `PLAYING` can be assigned a side by the host (`PATCH .../cre
 |--------|------|-----|
 | Give clue | `POST .../rounds/current/clue` (`{ wordIndices, secretWord }`) | Current-side spymaster, phase `CLUE` |
 | Guess | `POST .../rounds/current/guess` (`{ guess }`) | Current-side operative in `GUESS`; any opposite-side player in `STEAL` |
+| Pass | `POST .../rounds/current/pass` | Same players who may guess |
 | Leave | `DELETE .../leave` | Player |
 | Chat | `POST .../chat` | Player (body `{ "content": "..." }`, max 500) |
 | Timeline | `GET .../timeline` | Paginated events + chat |
 
-Everyone sees `validatedCards`, `scores`, `phase`, and the current clue’s `wordIndices` and hint `pattern`. The secret word is stripped from `game:state` and from the timeline for everyone but its author, until the clue is found or stolen. A failed clue keeps it hidden for good. A guess is rejected if the phase changed in the meantime (concurrent guesses).
+Everyone sees `validatedCards`, `scores`, `winningScore`, `phase`, and the current clue’s `wordIndices` and hint `pattern`. The secret word is stripped from `game:state` for everyone but its author, and from every `CLUE_GIVEN` timeline item. The author reveals it in the play panel by hovering. A found or stolen word is shown on `CLUE_RESOLVED`. A failed clue keeps it hidden for good. A guess is rejected if the phase changed in the meantime (concurrent guesses).
 
 After each mutation the room receives `game:state`. Chat and events also produce `game:timeline-item`.
 

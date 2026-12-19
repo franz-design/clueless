@@ -1,4 +1,4 @@
-import type { Difficulty, GameRules } from '../types'
+import type { Difficulty, GameRules, PlayMode } from '../types'
 import { Input } from '@clueless/ui/components/primitives/input'
 import { Label } from '@clueless/ui/components/primitives/label'
 import { Switch } from '@clueless/ui/components/primitives/switch'
@@ -37,8 +37,41 @@ export function LobbyRulesSettingsPanel({
     onRulesChange({ ...rules, [key]: clamp(parsed, min, max) })
   }
 
+  const handlePlayModeChange = (playMode: PlayMode): void => {
+    onRulesChange({
+      ...rules,
+      playMode,
+      spyRotation: playMode === 'coop' ? true : rules.spyRotation,
+    })
+  }
+
   return (
     <div className="flex flex-col gap-3 rounded-md border border-primary-border px-3 py-3">
+      <div className="flex flex-col gap-1.5">
+        <span className="text-sm font-medium">Mode de jeu</span>
+        <div className="flex gap-2" role="radiogroup" aria-label="Mode de jeu">
+          {([
+            { value: 'teams', label: 'Équipes' },
+            { value: 'coop', label: 'Coop' },
+          ] as const).map(option => (
+            <button
+              key={option.value}
+              type="button"
+              role="radio"
+              aria-checked={(rules.playMode ?? 'teams') === option.value}
+              disabled={isDisabled}
+              onClick={() => handlePlayModeChange(option.value)}
+              className={cn(
+                'flex-1 rounded-md border border-primary-border px-2 py-1 text-sm transition-colors',
+                (rules.playMode ?? 'teams') === option.value ? 'bg-blue-dark text-white' : 'bg-white hover:bg-muted',
+              )}
+            >
+              {option.label}
+            </button>
+          ))}
+        </div>
+      </div>
+
       <div className="flex items-center justify-between gap-4">
         <Label htmlFor="rules-attempts-count" className="text-sm font-medium">Essais par indice</Label>
         <Input
@@ -97,15 +130,17 @@ export function LobbyRulesSettingsPanel({
         </div>
       </div>
 
-      <div className="flex items-center justify-between gap-4">
-        <Label htmlFor="rules-spy-rotation" className="text-sm font-medium">Rotation de l&apos;espion</Label>
-        <Switch
-          id="rules-spy-rotation"
-          checked={rules.spyRotation}
-          onCheckedChange={checked => onRulesChange({ ...rules, spyRotation: checked })}
-          disabled={isDisabled}
-        />
-      </div>
+      {(rules.playMode ?? 'teams') !== 'coop' && (
+        <div className="flex items-center justify-between gap-4">
+          <Label htmlFor="rules-spy-rotation" className="text-sm font-medium">Rotation de l&apos;espion</Label>
+          <Switch
+            id="rules-spy-rotation"
+            checked={rules.spyRotation}
+            onCheckedChange={checked => onRulesChange({ ...rules, spyRotation: checked })}
+            disabled={isDisabled}
+          />
+        </div>
+      )}
     </div>
   )
 }

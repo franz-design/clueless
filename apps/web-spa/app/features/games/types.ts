@@ -1,4 +1,6 @@
-export type Side = 'red' | 'blue'
+export type Side = 'red' | 'blue' | 'coop'
+
+export type PlayMode = 'teams' | 'coop'
 
 export const GAME_WORD_PACK_SLUG = {
   BASE: 'base',
@@ -56,12 +58,16 @@ export const MAX_ATTEMPTS_COUNT = 5
 export const MIN_CARDS_PER_CLUE = 2
 export const MAX_CARDS_PER_CLUE = 9
 export const SECRET_WORD_MAX_LENGTH = 50
+export const SECRET_WORD_MIN_LETTERS = 5
+export const WINNING_SCORE = 40
+export const MAX_SCORED_LETTERS = 12
 
 export interface GameRules {
   attemptsCount: number
   difficulty: Difficulty
   minCardsPerClue: number
   spyRotation: boolean
+  playMode: PlayMode
 }
 
 export interface GameStatePlayer {
@@ -123,6 +129,7 @@ export interface RoundState {
   resolvedClues: ResolvedClue[]
   scores: Record<Side, number>
   remainingCount: number
+  winningScore: number
   turnStartedAt?: string | null
 }
 

@@ -23,7 +23,9 @@ export enum GameEventType {
   CHAT_MESSAGE = 'CHAT_MESSAGE',
 }
 
-export type Side = 'red' | 'blue'
+export type Side = 'red' | 'blue' | 'coop'
+
+export type PlayMode = 'teams' | 'coop'
 
 export type Difficulty = 'easy' | 'medium' | 'hard'
 
@@ -38,6 +40,7 @@ export interface GameRules {
   difficulty: Difficulty
   minCardsPerClue: number
   spyRotation: boolean
+  playMode: PlayMode
 }
 
 export interface GameCreatedPayload {
@@ -113,7 +116,7 @@ export interface GuessSubmittedPayload {
 
 export interface StealStartedPayload {
   stealingSide: Side
-  reason: 'ATTEMPTS_EXHAUSTED' | 'TIMER'
+  reason: 'ATTEMPTS_EXHAUSTED' | 'TIMER' | 'PASS'
   turnStartedAt?: string | null
 }
 

@@ -11,6 +11,7 @@ import type {
   GameState,
   GameStatePlayer,
   GameTimerSettings,
+  ResolvedClue,
   RoundState,
   Scores,
   ValidatedCard,
@@ -27,6 +28,7 @@ import type {
   PlayerDesignatedSpyPayload,
   PlayerJoinedPayload,
   PlayerLeftPayload,
+  PlayMode,
   RoundStartedPayload,
   Side,
   StealStartedPayload,
@@ -47,6 +49,17 @@ export type {
 const HIDDEN_LETTER = '_'
 const HYPHEN = '-'
 export const STEAL_ATTEMPTS_COUNT = 1
+export const SECRET_WORD_MIN_LETTERS = 5
+export const WINNING_SCORE = 40
+export const MAX_SCORED_LETTERS = 12
+
+export const DEFAULT_GAME_RULES: GameRules = {
+  attemptsCount: 3,
+  difficulty: 'medium',
+  minCardsPerClue: 2,
+  spyRotation: false,
+  playMode: 'teams',
+}
 
 /**
  * Lowercases, trims and strips accents so words compare case- and accent-insensitively.
@@ -88,6 +101,37 @@ export function isGuessCorrect({ guess, secretWord }: IsGuessCorrectInput): bool
   return normalizeWord(guess) === normalizeWord(secretWord)
 }
 
+/**
+ * Counts letters of a secret word, ignoring hyphens.
+ */
+export function countSecretWordLetters(secretWord: string): number {
+  return secretWord.trim().replaceAll(HYPHEN, '').length
+}
+
+interface ComputeCluePointsInput {
+  cardCount: number
+  letterCount: number
+}
+
+/**
+ * Points for a found or stolen clue: more cards and a longer word both score higher.
+ * Letter contribution is capped so a single clue cannot reach the winning score.
+ */
+export function computeCluePoints({ cardCount, letterCount }: ComputeCluePointsInput): number {
+  return cardCount * 2 + Math.min(letterCount, MAX_SCORED_LETTERS)
+}
+
+export function normalizeGameRules(rules: Partial<GameRules> | GameRules): GameRules {
+  const playMode = rules.playMode ?? 'teams'
+  return {
+    attemptsCount: rules.attemptsCount ?? DEFAULT_GAME_RULES.attemptsCount,
+    difficulty: rules.difficulty ?? DEFAULT_GAME_RULES.difficulty,
+    minCardsPerClue: rules.minCardsPerClue ?? DEFAULT_GAME_RULES.minCardsPerClue,
+    spyRotation: playMode === 'coop' ? true : (rules.spyRotation ?? DEFAULT_GAME_RULES.spyRotation),
+    playMode,
+  }
+}
+
 const SECRET_WORD_FORMAT = /^\p{L}+(?:-\p{L}+)*$/u
 
 export type ClueValidationError
@@ -95,6 +139,7 @@ export type ClueValidationError
     | 'INVALID_CARDS'
     | 'CARD_ALREADY_VALIDATED'
     | 'INVALID_SECRET_WORD'
+    | 'SECRET_WORD_TOO_SHORT'
     | 'SECRET_WORD_IN_GRID'
 
 export type ClueValidationResult
@@ -140,41 +185,79 @@ function findClueValidationError({
     return 'CARD_ALREADY_VALIDATED'
   if (!SECRET_WORD_FORMAT.test(secretWord.trim()))
     return 'INVALID_SECRET_WORD'
+  if (countSecretWordLetters(secretWord) < SECRET_WORD_MIN_LETTERS)
+    return 'SECRET_WORD_TOO_SHORT'
   const normalizedSecretWord = normalizeWord(secretWord)
   if (words.some(word => normalizeWord(word) === normalizedSecretWord))
     return 'SECRET_WORD_IN_GRID'
   return null
 }
 
-export function computeScores(validatedCards: ValidatedCard[]): Scores {
-  return {
-    red: validatedCards.filter(card => card.side === 'red').length,
-    blue: validatedCards.filter(card => card.side === 'blue').length,
+export function computeScores(resolvedClues: ResolvedClue[]): Scores {
+  const scores: Scores = { red: 0, blue: 0, coop: 0 }
+  for (const clue of resolvedClues) {
+    if (!clue.validatedBy || !clue.secretWord)
+      continue
+    scores[clue.validatedBy] += computeCluePoints({
+      cardCount: clue.wordIndices.length,
+      letterCount: countSecretWordLetters(clue.secretWord),
+    })
   }
+  return scores
 }
 
 interface CheckGameOverInput {
   wordCount: number
   minCardsPerClue: number
   validatedCards: ValidatedCard[]
+  resolvedClues: ResolvedClue[]
+  playMode: PlayMode
 }
 
 /**
- * The game ends when a side cannot be caught up anymore, or when too few cards remain for a clue.
+ * Teams: first side to WINNING_SCORE wins; if the grid runs out, the higher score wins.
+ * Coop: the shared score must reach WINNING_SCORE; if the grid runs out first, the pair loses.
  */
-export function checkGameOver({ wordCount, minCardsPerClue, validatedCards }: CheckGameOverInput): GameOverResult {
-  const scores = computeScores(validatedCards)
+export function checkGameOver({
+  wordCount,
+  minCardsPerClue,
+  validatedCards,
+  resolvedClues,
+  playMode,
+}: CheckGameOverInput): GameOverResult {
+  const scores = computeScores(resolvedClues)
   const remainingCount = wordCount - validatedCards.length
 
-  if (scores.red > scores.blue + remainingCount)
+  if (playMode === 'coop') {
+    if (scores.coop >= WINNING_SCORE)
+      return { isOver: true, winningSide: 'coop', isDraw: false, scores }
+    if (remainingCount >= minCardsPerClue)
+      return { isOver: false, winningSide: null, isDraw: false, scores }
+    return { isOver: true, winningSide: null, isDraw: false, scores }
+  }
+
+  if (scores.red >= WINNING_SCORE)
     return { isOver: true, winningSide: 'red', isDraw: false, scores }
-  if (scores.blue > scores.red + remainingCount)
+  if (scores.blue >= WINNING_SCORE)
     return { isOver: true, winningSide: 'blue', isDraw: false, scores }
   if (remainingCount >= minCardsPerClue)
     return { isOver: false, winningSide: null, isDraw: false, scores }
   if (scores.red === scores.blue)
     return { isOver: true, winningSide: null, isDraw: true, scores }
   return { isOver: true, winningSide: scores.red > scores.blue ? 'red' : 'blue', isDraw: false, scores }
+}
+
+export function canStartRound(state: GameState): boolean {
+  if (state.rulesSettings.playMode === 'coop') {
+    const spies = state.players.filter(player => player.isSpy)
+    return state.players.length === 2 && spies.length === 1
+  }
+  const redPlayers = state.players.filter(player => player.side === 'red')
+  const bluePlayers = state.players.filter(player => player.side === 'blue')
+  return redPlayers.length >= 1
+    && bluePlayers.length >= 1
+    && redPlayers.some(player => player.isSpy)
+    && bluePlayers.some(player => player.isSpy)
 }
 
 interface ComputeNextSpyInput {
@@ -193,14 +276,15 @@ export function computeNextSpy({ players, side }: ComputeNextSpyInput): GameStat
   return sidePlayers[(currentSpyIndex + 1) % sidePlayers.length]
 }
 
-export const DEFAULT_GAME_RULES: GameRules = {
-  attemptsCount: 3,
-  difficulty: 'medium',
-  minCardsPerClue: 2,
-  spyRotation: false,
+export function getOppositeSide(side: Side): Side {
+  if (side === 'coop')
+    return 'coop'
+  return side === 'red' ? 'blue' : 'red'
 }
 
-export const getOppositeSide = (side: Side): Side => side === 'red' ? 'blue' : 'red'
+export function getNextTurn(side: Side): Side {
+  return getOppositeSide(side)
+}
 
 type GameStateReducer = (state: GameState, event: GameEventInput) => GameState
 type RoundStateReducer = (round: RoundState, event: GameEventInput) => RoundState
@@ -226,8 +310,7 @@ const GAME_STATE_REDUCERS: Partial<Record<GameEventType, GameStateReducer>> = {
   },
 
   [GameEventType.GAME_RULES_SETTINGS]: (state, { payload }) => {
-    const { attemptsCount, difficulty, minCardsPerClue, spyRotation } = payload as unknown as GameRulesSettingsPayload
-    return { ...state, rulesSettings: { attemptsCount, difficulty, minCardsPerClue, spyRotation } }
+    return { ...state, rulesSettings: normalizeGameRules(payload as unknown as GameRulesSettingsPayload) }
   },
 
   [GameEventType.PLAYER_JOINED]: (state, { payload }) => {
@@ -285,7 +368,7 @@ const GAME_STATE_REDUCERS: Partial<Record<GameEventType, GameStateReducer>> = {
         id: roundId!,
         words,
         order,
-        rules,
+        rules: normalizeGameRules(rules),
         currentTurn: startingSide,
         phase: 'CLUE',
         currentClue: null,
@@ -346,7 +429,7 @@ const GAME_STATE_REDUCERS: Partial<Record<GameEventType, GameStateReducer>> = {
     const newlyValidatedCards = validatedBy ? wordIndices.map(wordIndex => ({ wordIndex, side: validatedBy })) : []
     return {
       ...round,
-      currentTurn: getOppositeSide(clueSide),
+      currentTurn: getNextTurn(clueSide),
       phase: 'CLUE',
       currentClue: null,
       validatedCards: [...round.validatedCards, ...newlyValidatedCards],
@@ -369,7 +452,7 @@ const GAME_STATE_REDUCERS: Partial<Record<GameEventType, GameStateReducer>> = {
     const { nextTurnStartedAt } = payload as unknown as TurnPassedPayload
     return {
       ...round,
-      currentTurn: getOppositeSide(round.currentTurn),
+      currentTurn: getNextTurn(round.currentTurn),
       phase: 'CLUE',
       currentClue: null,
       turnStartedAt: nextTurnStartedAt ?? null,
@@ -394,7 +477,7 @@ export function computeGameState(events: GameEventInput[]): GameState {
     status: 'LOBBY',
     players: [],
     timerSettings: { isEnabled: false, durationSeconds: 120 },
-    rulesSettings: DEFAULT_GAME_RULES,
+    rulesSettings: { ...DEFAULT_GAME_RULES },
   }
 
   let state = initialState
@@ -444,8 +527,12 @@ function canSubmitGuess(round: RoundState, player: GameStatePlayer): boolean {
   if (round.phase === 'GUESS')
     return player.side === round.currentTurn && !player.isSpy
   if (round.phase === 'STEAL')
-    return player.side === getOppositeSide(round.currentTurn)
+    return round.rules.playMode !== 'coop' && player.side === getOppositeSide(round.currentTurn)
   return false
+}
+
+export function canPassGuess(round: RoundState, player: GameStatePlayer): boolean {
+  return canSubmitGuess(round, player)
 }
 
 /**
@@ -459,6 +546,8 @@ export function canPerformAction(state: GameState, action: GameAction, playerId:
 
   if (action.type === 'giveClue')
     return round.phase === 'CLUE' && player.side === round.currentTurn && Boolean(player.isSpy)
+  if (action.type === 'passGuess')
+    return canPassGuess(round, player)
 
   return canSubmitGuess(round, player)
 }

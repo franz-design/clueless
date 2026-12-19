@@ -18,7 +18,8 @@ export default function GameHomePage() {
           <CardDescription>
             Codenames à l'envers : l'espion choisit plusieurs cartes de la grille et un mot secret qui les relie.
             Son équipe doit retrouver ce mot à partir de sa longueur et, selon la difficulté, de quelques lettres.
-            Si elle échoue, l'équipe adverse a une chance de le voler.
+            Si elle échoue, l'équipe adverse a une chance de le voler. La première équipe à 40 points gagne.
+            À deux, un mode coopératif permet de viser le même score ensemble, sans vol.
           </CardDescription>
         </CardHeader>
       </Card>

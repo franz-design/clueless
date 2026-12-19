@@ -17,7 +17,7 @@ import {
   useGameSession,
 } from '../index'
 import { GAME_WORD_PACK_SLUG } from '../types'
-import { canStartGame } from '../utils/can-start-game'
+import { canStartGame, getStartBlockedMessage } from '../utils/can-start-game'
 import { LobbyPlayersList } from './lobby-players-list'
 import { LobbySettings } from './lobby-settings'
 import { SpyDesignation } from './spy-designation'
@@ -127,6 +127,7 @@ export function GameLobbyView({ gameId, gameState, readOnly = false }: GameLobby
 
   const readyToStart = canStartGame(gameState)
   const canStart = isCreator && readyToStart
+  const isCoop = gameState.rulesSettings.playMode === 'coop'
 
   const handleCopyJoinLink = () => {
     const joinUrl = `${window.location.origin}/games/${gameId}/join`
@@ -156,7 +157,7 @@ export function GameLobbyView({ gameId, gameState, readOnly = false }: GameLobby
   }
 
   return (
-    <div className="flex flex-col items-center justify-center p-4 mt-4">
+    <div className="flex flex-col items-center p-4">
       <div className="w-full max-w-4xl flex flex-col gap-4">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <h1 className="text-2xl font-bold">Lobby</h1>
@@ -180,10 +181,12 @@ export function GameLobbyView({ gameId, gameState, readOnly = false }: GameLobby
                   <div className="flex flex-col gap-2">
                     <CardTitle>Joueurs</CardTitle>
                     <CardDescription>
-                      Choisissez votre équipe et désignez un espion par équipe
+                      {isCoop
+                        ? 'Deux joueurs, un espion. L’espion change à chaque tour.'
+                        : 'Choisissez votre équipe et désignez un espion par équipe'}
                     </CardDescription>
                   </div>
-                  {isCreator && (
+                  {isCreator && !isCoop && (
                     <div className="flex items-center gap-2">
                       <Tooltip>
                         <TooltipTrigger asChild>
@@ -221,6 +224,7 @@ export function GameLobbyView({ gameId, gameState, readOnly = false }: GameLobby
                   isDesignatingSpy={isDesignatingPlayerSpy}
                   currentPlayer={currentPlayer ?? null}
                   onSelectSide={side => chooseSide(side)}
+                  playMode={gameState.rulesSettings.playMode}
                 />
 
                 {currentPlayer && currentPlayer.side && (
@@ -244,13 +248,13 @@ export function GameLobbyView({ gameId, gameState, readOnly = false }: GameLobby
                   </CardDescription>
                 </CardHeader>
                 <CardContent className="flex flex-col justify-between flex-1 h-full px-0">
-                  <div className="border-t pt-6 flex flex-col justify-between flex-1 h-full px-6">
+                  <div className="border-t pt-6 flex flex-col justify-between gap-6 flex-1 h-full px-6">
                     <LobbySettings
                       timerSettings={serverTimer}
                       onTimerChange={(settings) => {
                         timerForStartRef.current = settings
                       }}
-                      rules={gameState.rulesSettings}
+                      rules={{ ...gameState.rulesSettings, playMode: gameState.rulesSettings.playMode ?? 'teams' }}
                       onRulesChange={rules => setRulesSettings(rules)}
                       wordPack={wordPack}
                       customPool={customPool}
@@ -263,8 +267,8 @@ export function GameLobbyView({ gameId, gameState, readOnly = false }: GameLobby
 
                     <div className="flex flex-col gap-2">
                       {!readyToStart && (
-                        <p className="mt-2 text-center text-xs italic text-muted-foreground">
-                          Chaque équipe doit avoir au moins un joueur et un espion
+                        <p className="text-center text-xs italic text-muted-foreground">
+                          {getStartBlockedMessage(gameState)}
                         </p>
                       )}
                       <Button

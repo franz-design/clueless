@@ -38,7 +38,7 @@ export function GameTimelineSidebar({
   return (
     <aside
       id={id}
-      className={`hidden h-[calc(100%-34px)] min-w-64 flex-[1] flex-col border-1 rounded-lg mr-4 mt-4 bg-muted/20 lg:flex ${className ?? ''}`}
+      className={`hidden h-full min-h-0 w-72 flex-col border-1 rounded-lg mr-4 mt-4 bg-muted/20 lg:flex ${className ?? ''}`}
       aria-label="Historique et chat"
     >
       <div className="flex items-center justify-between gap-2 border-b px-3 py-2">

@@ -1,27 +1,34 @@
 import type { GameState, RoundState, Side } from '../types'
 import { Button } from '@clueless/ui/components/primitives/button'
-import { Card, CardContent, CardHeader, CardTitle } from '@clueless/ui/components/primitives/card'
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@clueless/ui/components/primitives/dialog'
 import { cn } from '@clueless/ui/lib/utils'
 
 const SIDE_LABELS: Record<Side, string> = {
   red: 'rouge',
   blue: 'bleue',
-}
-
-const WINNING_PANEL_STYLES: Record<Side, string> = {
-  red: 'bg-red border-red-dark text-white shadow-[4px_4px_0px_0px_#A11734]',
-  blue: 'bg-blue border-blue-dark text-white shadow-[4px_4px_0px_0px_#42689F]',
+  coop: 'coop',
 }
 
 export interface GameFinishedPanelProps {
   gameState: GameState
   round: RoundState
   canRestart: boolean
+  isOpen: boolean
+  onOpenChange: (isOpen: boolean) => void
   onRestart?: () => void
   isRestartPending?: boolean
 }
 
 function getTitle(gameState: GameState): string {
+  if (gameState.currentRound?.rules.playMode === 'coop')
+    return gameState.winningSide === 'coop' ? 'Gagné !' : 'Perdu…'
   if (gameState.winningSide)
     return `Victoire de l'équipe ${SIDE_LABELS[gameState.winningSide]} !`
   return gameState.isDraw ? 'Égalité !' : 'Partie terminée'
@@ -31,26 +38,34 @@ export function GameFinishedPanel({
   gameState,
   round,
   canRestart,
+  isOpen,
+  onOpenChange,
   onRestart,
   isRestartPending = false,
 }: GameFinishedPanelProps) {
   const revealedClues = round.resolvedClues.filter(clue => clue.outcome !== 'failed')
+  const scoreLabel = round.rules.playMode === 'coop'
+    ? `${round.scores.coop} / ${round.winningScore}`
+    : `Rouge ${round.scores.red} – ${round.scores.blue} Bleue`
 
   return (
-    <Card className={gameState.winningSide ? WINNING_PANEL_STYLES[gameState.winningSide] : 'border-primary'}>
-      <CardHeader>
-        <CardTitle className="text-center">{getTitle(gameState)}</CardTitle>
-        <p className="text-center text-sm tabular-nums">
-          {`Rouge ${round.scores.red} – ${round.scores.blue} Bleue`}
-        </p>
-      </CardHeader>
-      <CardContent className="flex flex-col items-center gap-4 pt-0">
+    <Dialog open={isOpen} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[85vh] overflow-auto bg-white">
+        <DialogHeader>
+          <DialogTitle className="text-center">{getTitle(gameState)}</DialogTitle>
+          <DialogDescription className="text-center tabular-nums">
+            {scoreLabel}
+          </DialogDescription>
+        </DialogHeader>
         {revealedClues.length > 0 && (
-          <ul className="flex w-full max-w-lg flex-col gap-1 text-sm">
+          <ul className="flex w-full flex-col gap-1 text-sm">
             {revealedClues.map(clue => (
               <li
                 key={clue.wordIndices.join('-')}
-                className={cn('rounded-md bg-white px-3 py-1.5', clue.validatedBy === 'red' ? 'text-red' : 'text-blue')}
+                className={cn(
+                  'rounded-md border border-primary-border bg-white px-3 py-1.5',
+                  clue.validatedBy === 'red' ? 'text-red' : 'text-blue',
+                )}
               >
                 <span className="font-bold">{clue.secretWord}</span>
                 {clue.outcome === 'stolen' ? ' (volé) : ' : ' : '}
@@ -60,11 +75,13 @@ export function GameFinishedPanel({
           </ul>
         )}
         {canRestart && onRestart && (
-          <Button onClick={onRestart} disabled={isRestartPending}>
-            {isRestartPending ? 'Chargement...' : 'Nouvelle partie'}
-          </Button>
+          <DialogFooter className="sm:justify-center">
+            <Button onClick={onRestart} disabled={isRestartPending}>
+              {isRestartPending ? 'Chargement...' : 'Nouvelle partie'}
+            </Button>
+          </DialogFooter>
         )}
-      </CardContent>
-    </Card>
+      </DialogContent>
+    </Dialog>
   )
 }

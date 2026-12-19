@@ -28,6 +28,7 @@ export function WordGrid({
       className={cn('grid w-full min-w-0 grid-cols-5 gap-2', className)}
       role="grid"
       aria-label="Grille de mots"
+      data-word-grid
     >
       {round.words.map((word, index) => (
         <div key={word} className="min-w-0">

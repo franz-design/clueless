@@ -21,6 +21,7 @@ interface LobbyPlayersListProps {
   isDesignatingSpy?: boolean
   currentPlayer: GameStatePlayer | null
   onSelectSide: (side: Side) => void
+  playMode?: 'teams' | 'coop'
 }
 
 export function LobbyPlayersList({
@@ -34,12 +35,64 @@ export function LobbyPlayersList({
   isDesignatingSpy = false,
   currentPlayer,
   onSelectSide,
+  playMode = 'teams',
 }: LobbyPlayersListProps) {
   const canKick = isCreator && Boolean(creatorToken)
   const canDesignateSpy = isCreator && Boolean(creatorToken) && Boolean(onDesignateSpy)
   const redPlayers = players.filter(p => p.side === 'red')
   const bluePlayers = players.filter(p => p.side === 'blue')
-  const unassignedPlayers = players.filter(p => !p.side)
+  const coopPlayers = players.filter(p => p.side === 'coop')
+  const unassignedPlayers = players.filter(p => !p.side || (playMode === 'teams' && p.side === 'coop') || (playMode === 'coop' && p.side !== 'coop'))
+
+  if (playMode === 'coop') {
+    return (
+      <div className="flex flex-col gap-4">
+        <div className="bg-blue rounded-lg p-4">
+          <div className="flex justify-between items-start mb-4">
+            <h3 className="mb-2 text-sm font-bold text-white">Les deux joueurs</h3>
+            {currentPlayer && currentPlayer.side !== 'coop' && (
+              <Button variant="blue" size="sm" onClick={() => onSelectSide('coop')}>Rejoindre</Button>
+            )}
+          </div>
+          <div className="flex gap-2 flex-wrap">
+            {coopPlayers.map(player => (
+              <PlayerBlock
+                key={player.id}
+                player={player}
+                isCurrentPlayer={player.id === currentPlayerId}
+                canKick={canKick}
+                canDesignateSpy={canDesignateSpy}
+                onKick={() => onKickPlayer(player.id)}
+                onDesignateSpy={onDesignateSpy ? () => onDesignateSpy(player.id) : undefined}
+                isKicking={isKicking}
+                isDesignatingSpy={isDesignatingSpy}
+              />
+            ))}
+          </div>
+        </div>
+        {unassignedPlayers.length > 0 && (
+          <div>
+            <h3 className="mb-2 text-sm font-bold text-black">En attente</h3>
+            <div className="flex gap-2 flex-wrap">
+              {unassignedPlayers.map(player => (
+                <PlayerBlock
+                  key={player.id}
+                  player={player}
+                  isCurrentPlayer={player.id === currentPlayerId}
+                  canKick={canKick}
+                  canDesignateSpy={false}
+                  onKick={() => onKickPlayer(player.id)}
+                  isKicking={isKicking}
+                  isDesignatingSpy={isDesignatingSpy}
+                  className="border border-black"
+                />
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="flex flex-col gap-4">

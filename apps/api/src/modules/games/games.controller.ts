@@ -151,7 +151,7 @@ export class GamesController {
   async chooseSide(
     @PlayerId() playerId: string,
     @TypedParam('id', z.uuid()) id: string,
-    @TypedBody(chooseSideSchema) body: { side: 'red' | 'blue' },
+    @TypedBody(chooseSideSchema) body: { side: 'red' | 'blue' | 'coop' },
   ) {
     return await this.gamesService.chooseSide(id, playerId, body)
   }
@@ -161,7 +161,7 @@ export class GamesController {
   async assignPlayerSideByCreator(
     @TypedParam('id', z.uuid()) id: string,
     @TypedParam('playerId', z.uuid()) playerId: string,
-    @TypedBody(assignPlayerSideByCreatorSchema) body: { side: 'red' | 'blue', creatorToken: string },
+    @TypedBody(assignPlayerSideByCreatorSchema) body: { side: 'red' | 'blue' | 'coop', creatorToken: string },
   ) {
     return await this.gamesService.assignPlayerSideByCreator(id, playerId, body)
   }
@@ -236,6 +236,14 @@ export class GamesController {
     @TypedBody(submitGuessSchema) body: SubmitGuessInput,
   ) {
     return await this.gamesService.submitGuess(id, playerId, body)
+  }
+
+  @TypedRoute.Post(':id/rounds/current/pass', gameStateSchema)
+  async passGuess(
+    @PlayerId() playerId: string,
+    @TypedParam('id', z.uuid()) id: string,
+  ) {
+    return await this.gamesService.passGuess(id, playerId)
   }
 
   @TypedRoute.Post(':id/restart', gameStateSchema)

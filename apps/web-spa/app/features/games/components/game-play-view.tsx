@@ -5,10 +5,14 @@ import { Button } from '@clueless/ui/components/primitives/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@clueless/ui/components/primitives/card'
 import { cn } from '@clueless/ui/lib/utils'
 import { MessageCircle } from 'lucide-react'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import { useFinishedRecap } from '../hooks/use-finished-recap'
+import { useTimelineHeightToGrid } from '../hooks/use-timeline-height-to-grid'
+import { useVisibleScores } from '../hooks/use-visible-scores'
 import { GameFinishedPanel } from './game-finished-panel'
 import { GameTimelineSidebar } from './game-timeline-sidebar'
 import { GuessPanel } from './guess-panel'
+import { ScoreFlightLayer } from './score-flight-layer'
 import { SecretWordForm } from './secret-word-form'
 import { TeamPlayersCard } from './team-players-card'
 import { TurnIndicator } from './turn-indicator'
@@ -26,8 +30,13 @@ export interface GamePlayViewProps {
   isCluePending?: boolean
   onSubmitGuess?: (guess: string) => void
   isGuessPending?: boolean
+  onPassGuess?: () => void
+  isPassPending?: boolean
   onRestart?: () => void
   isRestartPending?: boolean
+  isRecapOpen?: boolean
+  onRecapOpenChange?: (isOpen: boolean) => void
+  onRecapReadyChange?: (isReady: boolean) => void
   timelineItems: TimelineItem[]
   timelineIsLoading: boolean
   onSendChatMessage: (content: string) => void
@@ -51,19 +60,21 @@ function GamePlayTimelineLayout({
   children,
   timelineSidebarProps,
 }: GamePlayTimelineLayoutProps) {
+  useTimelineHeightToGrid(isTimelineVisible)
+
   return (
     <>
-      <div className="flex w-full min-h-0 h-full">
+      <div className="flex h-full min-h-0 w-full flex-1">
         <div className={cn('flex min-h-0 min-w-0 flex-1 flex-col', mainClassName)}>
           {children}
         </div>
         {isTimelineVisible && (
-          <div className="mt-4 mr-4 hidden h-[calc(100%-34px)] shrink-0 lg:flex">
+          <div className="mt-4 mr-4 hidden min-h-0 shrink-0 self-start lg:flex">
             <GameTimelineSidebar
               {...timelineSidebarProps}
               id="game-timeline-sidebar"
               onHideTimeline={onHideTimeline}
-              className="!mt-0 !mr-0 min-h-0 min-w-64 max-w-sm flex-1 shrink-0"
+              className="!mt-0 !mr-0 h-full min-h-0 w-72 shrink-0"
             />
           </div>
         )}
@@ -110,8 +121,13 @@ export function GamePlayView({
   isCluePending = false,
   onSubmitGuess,
   isGuessPending = false,
+  onPassGuess,
+  isPassPending = false,
   onRestart,
   isRestartPending = false,
+  isRecapOpen = false,
+  onRecapOpenChange,
+  onRecapReadyChange,
   timelineItems,
   timelineIsLoading,
   onSendChatMessage,
@@ -121,6 +137,23 @@ export function GamePlayView({
   const [draft, setDraft] = useState<{ turnKey: string, indices: number[] }>({ turnKey: '', indices: [] })
   const currentPlayer = gameState.players.find(p => p.id === playerId)
   const round = gameState.currentRound
+  const { visibleScores, releaseVisibleScores } = useVisibleScores(round)
+  const finishedRecap = useFinishedRecap({
+    isFinished: gameState.status === 'FINISHED',
+    round,
+    visibleScores,
+  })
+  const isRecapDialogOpen = onRecapOpenChange ? isRecapOpen : finishedRecap.isRecapOpen
+
+  useEffect(() => {
+    onRecapReadyChange?.(finishedRecap.isRecapReady)
+  }, [finishedRecap.isRecapReady, onRecapReadyChange])
+
+  useEffect(() => {
+    if (!onRecapOpenChange)
+      return
+    onRecapOpenChange(finishedRecap.isRecapOpen)
+  }, [finishedRecap.isRecapOpen, onRecapOpenChange])
 
   const timelineSidebarProps: Omit<GameTimelineSidebarProps, 'className' | 'id'> = {
     items: timelineItems,
@@ -140,11 +173,17 @@ export function GamePlayView({
   }
 
   const isFinished = gameState.status === 'FINISHED'
+  const isCoop = round.rules.playMode === 'coop'
   const isAwaitingTeamAssignment = !isReadOnly && !isFinished && currentPlayer != null && !currentPlayer.side
   const canGiveClue = !isReadOnly && !isFinished && canPlayerGiveClue(round, currentPlayer)
   const canGuess = !isReadOnly && !isFinished && canPlayerGuess(round, currentPlayer)
   const turnKey = buildTurnKey(round)
   const draftIndices = draft.turnKey === turnKey ? draft.indices : []
+  const lastResolvedClue = round.resolvedClues.at(-1)
+  const flightSide = lastResolvedClue?.validatedBy ?? null
+  const flightIndices = lastResolvedClue && lastResolvedClue.outcome !== 'failed' ? lastResolvedClue.wordIndices : []
+  const flightKey = `${round.id}-${round.resolvedClues.length}-${flightSide ?? 'none'}`
+  const winningScore = round.winningScore
 
   const handleToggleCard = (wordIndex: number): void => {
     const nextIndices = draftIndices.includes(wordIndex)
@@ -185,11 +224,19 @@ export function GamePlayView({
       timelineSidebarProps={timelineSidebarProps}
     >
       <div className="flex w-full max-w-8xl flex-col gap-6">
-        {isFinished && (
+        <ScoreFlightLayer
+          cardIndices={flightIndices}
+          targetSide={flightSide}
+          flightKey={flightKey}
+          onFlightComplete={releaseVisibleScores}
+        />
+        {finishedRecap.isRecapReady && (
           <GameFinishedPanel
             gameState={gameState}
             round={round}
             canRestart={!isReadOnly && isCreator}
+            isOpen={isRecapDialogOpen}
+            onOpenChange={onRecapOpenChange ?? finishedRecap.setIsRecapOpen}
             onRestart={onRestart}
             isRestartPending={isRestartPending}
           />
@@ -200,54 +247,84 @@ export function GamePlayView({
             round={round}
             timerSettings={gameState.timerSettings}
             isUserTurn={canGiveClue || canGuess}
-            className={cn('flex-1', !isTimelineVisible && 'lg:max-w-[calc(100%-3rem)]')}
+            className={cn(!isTimelineVisible && 'lg:max-w-[calc(100%-3rem)]')}
           />
         )}
 
-        <div className="flex w-full items-start gap-6">
-          <TeamPlayersCard
-            side="red"
-            players={gameState.players.filter(p => p.side === 'red')}
+        <div
+          className={cn(
+            'grid w-full grid-cols-1 gap-4 lg:gap-x-3 lg:gap-y-6',
+            isCoop
+              ? 'lg:grid-cols-[18%_minmax(0,1fr)]'
+              : 'lg:grid-cols-[16%_minmax(0,1fr)_16%]',
+          )}
+        >
+          {isCoop
+            ? (
+                <TeamPlayersCard
+                  side="coop"
+                  players={gameState.players.filter(p => p.side === 'coop')}
+                  score={visibleScores.coop ?? 0}
+                  winningScore={winningScore}
+                  className="order-1 w-full lg:col-start-1 lg:row-start-1 lg:h-full"
+                />
+              )
+            : (
+                <TeamPlayersCard
+                  side="red"
+                  players={gameState.players.filter(p => p.side === 'red')}
+                  score={visibleScores.red ?? 0}
+                  winningScore={winningScore}
+                  className="order-1 w-full lg:col-start-1 lg:row-start-1 lg:h-full"
+                />
+              )}
+          <WordGrid
             round={round}
-            className="w-[15%]"
+            selectedIndices={canGiveClue ? draftIndices : round.currentClue?.wordIndices ?? []}
+            isSelectable={canGiveClue && !isCluePending}
+            onToggle={handleToggleCard}
+            className="order-2 lg:col-start-2 lg:row-start-1"
           />
-          <div className="flex min-w-0 flex-1 flex-col gap-6">
-            <WordGrid
-              round={round}
-              selectedIndices={canGiveClue ? draftIndices : round.currentClue?.wordIndices ?? []}
-              isSelectable={canGiveClue && !isCluePending}
-              onToggle={handleToggleCard}
+
+          {(canGiveClue && onGiveClue) || (!isFinished && round.currentClue && round.phase !== 'CLUE')
+            ? (
+                <div className="order-3 flex min-w-0 flex-col gap-6 lg:col-start-2 lg:row-start-2">
+                  {canGiveClue && onGiveClue && (
+                    <SecretWordForm
+                      words={round.words}
+                      selectedCount={draftIndices.length}
+                      minCardsPerClue={round.rules.minCardsPerClue}
+                      difficulty={round.rules.difficulty}
+                      onSubmit={secretWord => onGiveClue({ wordIndices: draftIndices, secretWord })}
+                      isPending={isCluePending}
+                    />
+                  )}
+
+                  {!isFinished && round.currentClue && round.phase !== 'CLUE' && (
+                    <GuessPanel
+                      key={turnKey}
+                      clue={round.currentClue}
+                      phase={round.phase}
+                      currentTurn={round.currentTurn}
+                      canGuess={canGuess && Boolean(onSubmitGuess)}
+                      onSubmit={guess => onSubmitGuess?.(guess)}
+                      onPass={canGuess && onPassGuess ? onPassGuess : undefined}
+                      isPending={isGuessPending || isPassPending}
+                      isCoop={isCoop}
+                    />
+                  )}
+                </div>
+              )
+            : null}
+          {!isCoop && (
+            <TeamPlayersCard
+              side="blue"
+              players={gameState.players.filter(p => p.side === 'blue')}
+              score={visibleScores.blue ?? 0}
+              winningScore={winningScore}
+              className="order-4 w-full lg:col-start-3 lg:row-start-1 lg:h-full"
             />
-
-            {canGiveClue && onGiveClue && (
-              <SecretWordForm
-                words={round.words}
-                selectedCount={draftIndices.length}
-                minCardsPerClue={round.rules.minCardsPerClue}
-                difficulty={round.rules.difficulty}
-                onSubmit={secretWord => onGiveClue({ wordIndices: draftIndices, secretWord })}
-                isPending={isCluePending}
-              />
-            )}
-
-            {!isFinished && round.currentClue && round.phase !== 'CLUE' && (
-              <GuessPanel
-                key={turnKey}
-                clue={round.currentClue}
-                phase={round.phase}
-                currentTurn={round.currentTurn}
-                canGuess={canGuess && Boolean(onSubmitGuess)}
-                onSubmit={guess => onSubmitGuess?.(guess)}
-                isPending={isGuessPending}
-              />
-            )}
-          </div>
-          <TeamPlayersCard
-            side="blue"
-            players={gameState.players.filter(p => p.side === 'blue')}
-            round={round}
-            className="w-[15%]"
-          />
+          )}
         </div>
       </div>
     </GamePlayTimelineLayout>

@@ -1,31 +1,37 @@
-import type { GameStatePlayer, RoundState, Side } from '../types'
+import type { GameStatePlayer, Side } from '../types'
 import { Card, CardContent, CardHeader, CardTitle } from '@clueless/ui/components/primitives/card'
 import { cn } from '@clueless/ui/lib/utils'
+import { ScoreGauge } from './score-gauge'
 
 const SIDE_LABELS: Record<Side, string> = {
   red: 'rouge',
   blue: 'bleue',
+  coop: 'coop',
 }
 
 const SIDE_STYLES: Record<Side, string> = {
   red: 'bg-red border-red-dark text-white shadow-[4px_4px_0px_0px_#A11734]',
   blue: 'bg-blue border-blue-dark text-white shadow-[4px_4px_0px_0px_#42689F]',
+  coop: 'bg-blue border-blue-dark text-white shadow-[4px_4px_0px_0px_#42689F]',
 }
 
 const HEADER_STYLES: Record<Side, string> = {
   red: 'border-b-2 border-red-dark bg-red-dark/60',
   blue: 'border-b-2 border-blue-dark bg-blue-dark/60',
+  coop: 'border-b-2 border-blue-dark bg-blue-dark/60',
 }
 
 const USER_NAME_STYLES: Record<Side, string> = {
   red: 'bg-white text-red shadow-[4px_4px_0px_0px_#A11734]',
   blue: 'bg-white text-blue shadow-[4px_4px_0px_0px_#42689F]',
+  coop: 'bg-white text-blue shadow-[4px_4px_0px_0px_#42689F]',
 }
 
 export interface TeamPlayersCardProps {
   side: Side
   players: GameStatePlayer[]
-  round: RoundState
+  score: number
+  winningScore: number
   className?: string
 }
 
@@ -40,73 +46,64 @@ function getOperatives(players: GameStatePlayer[]): GameStatePlayer[] {
 export function TeamPlayersCard({
   side,
   players,
-  round,
+  score,
+  winningScore,
   className,
 }: TeamPlayersCardProps) {
   const spy = getSpy(players)
   const operatives = getOperatives(players)
-  const score = round.scores[side]
-  const total = round.words.length
-  const progressRatio = total > 0 ? score / total : 0
+  const title = side === 'coop' ? 'Équipe' : `Équipe ${SIDE_LABELS[side]}`
+  const isGaugeOnStart = side === 'blue'
+  const isAlignedEnd = side === 'blue'
+
+  const gauge = (
+    <ScoreGauge
+      side={side}
+      score={score}
+      winningScore={winningScore}
+    />
+  )
 
   return (
-    <Card className={cn('flex flex-col py-0 gap-0 overflow-hidden h-auto', SIDE_STYLES[side], className)}>
+    <Card className={cn('flex h-full flex-col py-0 gap-0 overflow-hidden', SIDE_STYLES[side], className)}>
       <CardHeader className={cn('px-3 py-3 w-full border-b border-primary-border', HEADER_STYLES[side])}>
         <CardTitle className={cn('text-sm w-full text-center font-bold')}>
-          Équipe
-          {' '}
-          {SIDE_LABELS[side]}
+          {title}
         </CardTitle>
       </CardHeader>
-      <CardContent className="flex flex-col gap-2 px-4 pt-4 pb-6">
-        {spy && (
-          <div>
-            <p className="mb-0.5 text-[11px] font-bold uppercase tracking-wide text-destructive">
-              Espion
-            </p>
-            <div className="flex gap-0.5 flex-wrap items-start">
-              <p className={`truncate text-sm font-bold py-1 px-2 rounded-md ${USER_NAME_STYLES[side]}`}>{spy.name}</p>
+      <CardContent className="flex flex-1 flex-row items-stretch gap-2 px-3 pt-3 pb-3">
+        {isGaugeOnStart && gauge}
+        <div className={cn('flex min-w-0 flex-1 flex-col gap-2', isAlignedEnd && 'items-end')}>
+          {spy && (
+            <div className={cn(isAlignedEnd && 'flex w-full flex-col items-end')}>
+              <p className={cn('mb-0.5 text-[11px] font-bold uppercase tracking-wide text-destructive', isAlignedEnd && 'text-right')}>
+                Espion
+              </p>
+              <div className={cn('flex gap-0.5 flex-wrap items-start', isAlignedEnd && 'justify-end')}>
+                <p className={`truncate text-sm font-bold py-1 px-2 rounded-md ${USER_NAME_STYLES[side]}`}>{spy.name}</p>
+              </div>
             </div>
+          )}
+          <div className={cn(isAlignedEnd && 'flex w-full flex-col items-end')}>
+            <p className={cn('mb-0.5 text-[11px] font-bold uppercase tracking-wide text-destructive', isAlignedEnd && 'text-right')}>
+              Agents
+            </p>
+            <ul className={cn('flex gap-0.5 flex-wrap items-start', isAlignedEnd && 'justify-end')}>
+              {operatives.length > 0
+                ? operatives.map(p => (
+                    <li key={p.id} className={`truncate text-sm font-bold py-1 px-2 rounded-md ${USER_NAME_STYLES[side]}`}>
+                      {p.name}
+                    </li>
+                  ))
+                : (
+                    <li className="text-sm text-muted-foreground italic">
+                      Aucun
+                    </li>
+                  )}
+            </ul>
           </div>
-        )}
-        <div>
-          <p className="mb-0.5 text-[11px] font-bold uppercase tracking-wide text-destructive">
-            Agents
-          </p>
-          <ul className="flex gap-0.5 flex-wrap items-start">
-            {operatives.length > 0
-              ? operatives.map(p => (
-                  <li key={p.id} className={`truncate text-sm font-bold py-1 px-2 rounded-md ${USER_NAME_STYLES[side]}`}>
-                    {p.name}
-                  </li>
-                ))
-              : (
-                  <li className="text-sm text-muted-foreground italic">
-                    Aucun
-                  </li>
-                )}
-          </ul>
         </div>
-        {total > 0 && (
-          <div className="mt-8">
-            <p className="mb-2 text-center text-sm font-semibold tabular-nums text-white">
-              {`${score} carte${score > 1 ? 's' : ''}`}
-            </p>
-            <div
-              className="h-2 w-full overflow-hidden rounded-full bg-white/25"
-              role="progressbar"
-              aria-valuenow={score}
-              aria-valuemin={0}
-              aria-valuemax={total}
-              aria-label={`Cartes validées : ${score} sur ${total}`}
-            >
-              <div
-                className="h-full rounded-full bg-white transition-[width] duration-300 ease-out"
-                style={{ width: `${progressRatio * 100}%` }}
-              />
-            </div>
-          </div>
-        )}
+        {!isGaugeOnStart && gauge}
       </CardContent>
     </Card>
   )

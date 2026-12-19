@@ -6,9 +6,14 @@ import {
 } from '../../words/draw-words.logic'
 import { ROUND_WORD_CATEGORY_SLUGS } from '../../words/word-category.entity'
 
-export const sideSchema = z.enum(['red', 'blue']).meta({
+export const sideSchema = z.enum(['red', 'blue', 'coop']).meta({
   title: 'SideSchema',
-  description: 'Player side in a game',
+  description: 'Player side in a game: red or blue in teams mode, coop in cooperative mode',
+})
+
+export const playModeSchema = z.enum(['teams', 'coop']).meta({
+  title: 'PlayModeSchema',
+  description: 'teams: red versus blue. coop: two players share one score and never steal',
 })
 
 export type Side = z.infer<typeof sideSchema>
@@ -28,12 +33,16 @@ export const MAX_ATTEMPTS_COUNT = 5
 export const MIN_CARDS_PER_CLUE = 2
 export const MAX_CARDS_PER_CLUE = 9
 export const SECRET_WORD_MAX_LENGTH = 50
+export const SECRET_WORD_MIN_LETTERS = 5
+export const WINNING_SCORE = 40
+export const MAX_SCORED_LETTERS = 12
 
 export const gameRulesSchema = z.object({
   attemptsCount: z.number().int().min(MIN_ATTEMPTS_COUNT).max(MAX_ATTEMPTS_COUNT),
   difficulty: difficultySchema,
   minCardsPerClue: z.number().int().min(MIN_CARDS_PER_CLUE).max(MAX_CARDS_PER_CLUE),
   spyRotation: z.boolean(),
+  playMode: playModeSchema,
 }).meta({
   title: 'GameRulesSchema',
   description: 'Host rules settings, snapshotted on round start',
@@ -42,7 +51,7 @@ export const gameRulesSchema = z.object({
 export const createGameSchema = z.object({
   pseudo: z.string().min(1).max(100),
   isPublic: z.boolean().optional(),
-  maxPlayers: z.number().int().min(4).max(16).optional(),
+  maxPlayers: z.number().int().min(2).max(16).optional(),
 }).meta({
   title: 'CreateGameSchema',
   description: 'Schema for creating a game',
@@ -157,6 +166,10 @@ export const roundStateSchema = z.object({
   scores: z.object({
     red: z.number().int().min(0),
     blue: z.number().int().min(0),
+    coop: z.number().int().min(0),
+  }),
+  winningScore: z.number().int().positive().meta({
+    description: 'Points needed to win the round',
   }),
   remainingCount: z.number().int().min(0).meta({
     description: 'Cards not validated yet',
@@ -186,7 +199,7 @@ export const gameSchema = z.object({
   id: z.uuid(),
   creatorPseudo: z.string(),
   isPublic: z.boolean(),
-  maxPlayers: z.number().int().min(4).max(16),
+  maxPlayers: z.number().int().min(2).max(16),
   createdAt: z.date(),
 }).meta({
   title: 'GameSchema',
@@ -222,7 +235,7 @@ export const publicGameSchema = z.object({
   creatorPseudo: z.string(),
   status: z.enum(['LOBBY', 'PLAYING']),
   currentPlayersCount: z.number().int().min(0),
-  maxPlayers: z.number().int().min(4).max(16),
+  maxPlayers: z.number().int().min(2).max(16),
   createdAt: z.string(),
 }).meta({
   title: 'PublicGameSchema',

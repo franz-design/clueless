@@ -176,7 +176,7 @@ export default function App() {
       <TooltipProvider>
         <HeaderRightProvider>
           <AppHeader />
-          <main className="flex flex-grow h-[calc(100vh-80px)]">
+          <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
             <Outlet />
           </main>
         </HeaderRightProvider>

@@ -9,11 +9,13 @@ import { HintPattern } from './hint-pattern'
 const SIDE_LABELS: Record<Side, string> = {
   red: 'rouge',
   blue: 'bleue',
+  coop: 'coop',
 }
 
 const STEAL_BANNER_STYLES: Record<Side, string> = {
   red: 'bg-red text-white',
   blue: 'bg-blue text-white',
+  coop: 'bg-blue text-white',
 }
 
 const NON_LETTER = /\P{L}/gu
@@ -24,7 +26,9 @@ export interface GuessPanelProps {
   currentTurn: Side
   canGuess: boolean
   onSubmit: (guess: string) => void
+  onPass?: () => void
   isPending?: boolean
+  isCoop?: boolean
 }
 
 export function GuessPanel({
@@ -33,7 +37,9 @@ export function GuessPanel({
   currentTurn,
   canGuess,
   onSubmit,
+  onPass,
   isPending = false,
+  isCoop = false,
 }: GuessPanelProps) {
   const stealingSide: Side = currentTurn === 'red' ? 'blue' : 'red'
   const wrongGuesses = clue.guesses.filter(submittedGuess => !submittedGuess.isCorrect)
@@ -56,19 +62,19 @@ export function GuessPanel({
         ? <PatternGuessForm pattern={clue.pattern} onSubmit={onSubmit} isPending={isPending} />
         : <HintPattern pattern={clue.pattern} />}
 
-      {clue.secretWord && (
-        <p className="text-sm">
-          Votre mot :
-          {' '}
-          <span className="font-bold">{clue.secretWord}</span>
-        </p>
+      {clue.secretWord && <SecretWordReveal secretWord={clue.secretWord} />}
+
+      {canGuess && onPass && (
+        <Button type="button" variant="outline" size="sm" onClick={onPass} disabled={isPending}>
+          Passer
+        </Button>
       )}
 
       {wrongGuesses.length > 0 && (
         <ul className="flex flex-wrap justify-center gap-2" aria-label="Mauvaises propositions">
-          {wrongGuesses.map((wrongGuess, index) => (
+          {wrongGuesses.map(wrongGuess => (
             <li
-              key={`${wrongGuess.playerId}-${index}`}
+              key={`${wrongGuess.playerId}-${wrongGuess.guess}-${wrongGuess.phase}`}
               className="rounded-md bg-muted px-2 py-1 text-sm text-muted-foreground line-through"
               title={wrongGuess.playerName}
             >
@@ -77,7 +83,32 @@ export function GuessPanel({
           ))}
         </ul>
       )}
+      {isCoop && phase === 'GUESS' && (
+        <p className="sr-only">Mode coopératif : pas de vol après un échec.</p>
+      )}
     </div>
+  )
+}
+
+function SecretWordReveal({ secretWord }: { secretWord: string }) {
+  const [isRevealed, setIsRevealed] = useState(false)
+
+  return (
+    <p className="text-sm">
+      Votre mot :
+      {' '}
+      <button
+        type="button"
+        className="font-bold tracking-widest"
+        onMouseEnter={() => setIsRevealed(true)}
+        onMouseLeave={() => setIsRevealed(false)}
+        onFocus={() => setIsRevealed(true)}
+        onBlur={() => setIsRevealed(false)}
+        aria-label={isRevealed ? `Mot secret : ${secretWord}` : 'Survolez pour révéler le mot secret'}
+      >
+        {isRevealed ? secretWord : '••••••'}
+      </button>
+    </p>
   )
 }
 

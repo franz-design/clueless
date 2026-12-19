@@ -5,16 +5,19 @@ import { cn } from '@clueless/ui/lib/utils'
 const SIDE_LABELS: Record<string, string> = {
   red: 'rouge',
   blue: 'bleue',
+  coop: 'coop',
 }
 
 const TEAM_TURN_TEXT_CLASS: Record<Side, string> = {
   red: 'text-red',
   blue: 'text-blue',
+  coop: 'text-blue',
 }
 
 const CHAT_BUBBLE_BG_BY_SIDE: Record<Side, string> = {
   red: 'bg-red text-white',
   blue: 'bg-blue text-white',
+  coop: 'bg-blue text-white',
 }
 
 function formatWordList(payload: Record<string, unknown>): string {
@@ -36,7 +39,7 @@ function renderClueResolved(payload: Record<string, unknown>): ReactNode {
 }
 
 function isSide(value: unknown): value is Side {
-  return value === 'red' || value === 'blue'
+  return value === 'red' || value === 'blue' || value === 'coop'
 }
 
 function getChatPlayerSide(item: TimelineItem): Side | null {
@@ -66,9 +69,7 @@ function renderEventContent(item: TimelineItem): ReactNode {
     }
     case 'CLUE_GIVEN': {
       const pattern = (payload.pattern as string) ?? '?'
-      const secretWord = payload.secretWord as string | undefined
-      const secretSuffix = secretWord ? ` (« ${secretWord} »)` : ''
-      return `${playerName ?? 'L\'espion'} relie ${formatWordList(payload)} par un mot de ${payload.letterCount ?? '?'} lettres : ${pattern}${secretSuffix}`
+      return `${playerName ?? 'L\'espion'} relie ${formatWordList(payload)} par un mot de ${payload.letterCount ?? '?'} lettres : ${pattern}`
     }
     case 'GUESS_SUBMITTED': {
       const result = payload.isCorrect ? 'trouvé !' : 'raté'
@@ -92,10 +93,14 @@ function renderEventContent(item: TimelineItem): ReactNode {
     }
     case 'GAME_FINISHED': {
       const winningSide = payload.winningSide as string | undefined
+      if (winningSide === 'coop')
+        return 'Gagné !'
       if (winningSide)
         return `Victoire de l'équipe ${SIDE_LABELS[winningSide] ?? winningSide} !`
       if (payload.isDraw)
         return 'Égalité !'
+      if (!winningSide)
+        return 'Perdu…'
       return 'Partie terminée'
     }
     case 'GAME_RESTARTED':

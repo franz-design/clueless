@@ -1,12 +1,13 @@
 import { Button } from '@clueless/ui/components/primitives/button'
 import { toast } from '@clueless/ui/components/primitives/sonner'
 import { useMutation, useQuery } from '@tanstack/react-query'
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useHeaderRight } from '@/contexts/header-right-context'
 import { GameHeaderLeaveButton } from '../components/game-header-leave-button'
 import { GameLobbyView } from '../components/game-lobby-view'
 import { GamePlayView } from '../components/game-play-view'
+import { GameRulesDialog } from '../components/game-rules-dialog'
 import {
   adminUnwatchGame,
   createGamesApiClient,
@@ -107,17 +108,34 @@ export default function GamePlayPage() {
     },
   })
 
+  const headerRules = gameState?.currentRound?.rules ?? gameState?.rulesSettings ?? null
+  const [isRecapReady, setIsRecapReady] = useState(false)
+  const [isRecapOpen, setIsRecapOpen] = useState(false)
+
   useEffect(() => {
     if (gameId) {
       setRight(
-        <GameHeaderLeaveButton
-          onLeave={() => leaveGame()}
-          isLeaving={isLeaving}
-        />,
+        <div className="flex items-center gap-2">
+          {isRecapReady && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => setIsRecapOpen(true)}
+            >
+              Récap de la partie
+            </Button>
+          )}
+          {headerRules && <GameRulesDialog rules={headerRules} />}
+          <GameHeaderLeaveButton
+            onLeave={() => leaveGame()}
+            isLeaving={isLeaving}
+          />
+        </div>,
       )
     }
     return () => setRight(null)
-  }, [gameId, leaveGame, isLeaving, setRight])
+  }, [gameId, headerRules, isRecapReady, leaveGame, isLeaving, setRight])
 
   const { mutate: giveClue, isPending: isCluePending } = useMutation({
     mutationFn: ({ wordIndices, secretWord }: { wordIndices: number[], secretWord: string }) =>
@@ -131,6 +149,13 @@ export default function GamePlayPage() {
     mutationFn: (guess: string) => api.submitGuess(gameId!, guess),
     onError: () => {
       toast.error('Proposition refusée : le tour a peut-être changé')
+    },
+  })
+
+  const { mutate: passGuess, isPending: isPassPending } = useMutation({
+    mutationFn: () => api.passGuess(gameId!),
+    onError: () => {
+      toast.error('Impossible de passer')
     },
   })
 
@@ -214,12 +239,14 @@ export default function GamePlayPage() {
 
   if (gameState.status === 'LOBBY') {
     return (
-      <div className="flex flex-grow w-full min-h-full flex-col items-center justify-center p-4">
-        <GameLobbyView
-          gameId={gameId}
-          gameState={gameState}
-          readOnly={isAdminSpectator}
-        />
+      <div className="flex min-h-full w-full flex-col items-center p-4">
+        <div className="my-auto w-full">
+          <GameLobbyView
+            gameId={gameId}
+            gameState={gameState}
+            readOnly={isAdminSpectator}
+          />
+        </div>
       </div>
     )
   }
@@ -236,8 +263,13 @@ export default function GamePlayPage() {
       isCluePending={isCluePending}
       onSubmitGuess={guess => submitGuess(guess)}
       isGuessPending={isGuessPending}
+      onPassGuess={() => passGuess()}
+      isPassPending={isPassPending}
       onRestart={() => restartGame()}
       isRestartPending={isRestartPending}
+      isRecapOpen={isRecapOpen}
+      onRecapOpenChange={setIsRecapOpen}
+      onRecapReadyChange={setIsRecapReady}
       timelineItems={timeline.items}
       timelineIsLoading={timeline.isLoading}
       onSendChatMessage={timeline.sendMessage}

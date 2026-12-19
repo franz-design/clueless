@@ -1,4 +1,5 @@
 import type { Difficulty } from '../types'
+import { SECRET_WORD_MIN_LETTERS } from '../types'
 
 const HIDDEN_LETTER = '_'
 const HYPHEN = '-'
@@ -37,6 +38,10 @@ export function buildHintPattern({ secretWord, difficulty }: BuildHintPatternInp
 
 export function countHiddenLetters(pattern: string): number {
   return [...pattern].filter(character => character === HIDDEN_LETTER).length
+}
+
+export function countSecretWordLetters(secretWord: string): number {
+  return secretWord.trim().replaceAll(HYPHEN, '').length
 }
 
 interface FillHintPatternInput {
@@ -78,6 +83,8 @@ export function findSecretWordDraftError({
     return `Sélectionnez au moins ${minCardsPerClue} cartes`
   if (!SECRET_WORD_FORMAT.test(secretWord.trim()))
     return 'Un seul mot : lettres et tirets uniquement'
+  if (countSecretWordLetters(secretWord) < SECRET_WORD_MIN_LETTERS)
+    return `Le mot doit contenir au moins ${SECRET_WORD_MIN_LETTERS} lettres`
   const normalizedSecretWord = normalizeWord(secretWord)
   if (words.some(word => normalizeWord(word) === normalizedSecretWord))
     return 'Le mot ne doit pas être dans la grille'

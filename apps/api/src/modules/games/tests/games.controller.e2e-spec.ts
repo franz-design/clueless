@@ -127,9 +127,10 @@ describe('GamesController (e2e)', () => {
       difficulty: 'easy' | 'medium' | 'hard'
       minCardsPerClue: number
       spyRotation: boolean
+      playMode: 'teams' | 'coop'
     }
 
-    const DEFAULT_RULES: RulesInput = { attemptsCount: 2, difficulty: 'easy', minCardsPerClue: 2, spyRotation: false }
+    const DEFAULT_RULES: RulesInput = { attemptsCount: 2, difficulty: 'easy', minCardsPerClue: 2, spyRotation: false, playMode: 'teams' }
 
     const api = (): ReturnType<typeof supertest> => supertest(context.app.getHttpServer())
 
@@ -185,17 +186,17 @@ describe('GamesController (e2e)', () => {
     }
 
     it('should snapshot the host rules on round start', async () => {
-      const game = await setupPlayingGame({ rules: { attemptsCount: 4, difficulty: 'hard', minCardsPerClue: 3, spyRotation: true } })
+      const game = await setupPlayingGame({ rules: { attemptsCount: 4, difficulty: 'hard', minCardsPerClue: 3, spyRotation: true, playMode: 'teams' } })
       const res = await api().get(`/games/${game.gameId}/state`).set('X-Player-Id', game.redSpyId)
-      expect(res.body.currentRound.rules).toEqual({ attemptsCount: 4, difficulty: 'hard', minCardsPerClue: 3, spyRotation: true })
+      expect(res.body.currentRound.rules).toEqual({ attemptsCount: 4, difficulty: 'hard', minCardsPerClue: 3, spyRotation: true, playMode: 'teams' })
       expect(res.body.currentRound.phase).toBe('CLUE')
     })
 
     it('should hide the secret word from everyone but its author', async () => {
       const game = await setupPlayingGame()
-      const clueRes = await giveClue(game, game.redSpyId, [0, 1], 'Lien')
+      const clueRes = await giveClue(game, game.redSpyId, [0, 1], 'Liens')
       expect(clueRes.status).toBe(201)
-      expect(clueRes.body.currentRound.currentClue).toMatchObject({ secretWord: 'Lien', pattern: 'l__n', letterCount: 4, attemptsRemaining: 2 })
+      expect(clueRes.body.currentRound.currentClue).toMatchObject({ secretWord: 'Liens', pattern: 'l___s', letterCount: 5, attemptsRemaining: 2 })
 
       const operativeState = await api().get(`/games/${game.gameId}/state`).set('X-Player-Id', game.redOperativeId)
       expect(operativeState.body.currentRound.phase).toBe('GUESS')
@@ -205,57 +206,63 @@ describe('GamesController (e2e)', () => {
       const [operativeClue] = await getClueGivenPayloads(game, game.redOperativeId)
       expect(operativeClue.secretWord).toBeUndefined()
       const [authorClue] = await getClueGivenPayloads(game, game.redSpyId)
-      expect(authorClue.secretWord).toBe('Lien')
+      expect(authorClue.secretWord).toBeUndefined()
     })
 
     it('should reject a clue with fewer cards than the minimum', async () => {
       const game = await setupPlayingGame()
-      const res = await giveClue(game, game.redSpyId, [0], 'lien')
+      const res = await giveClue(game, game.redSpyId, [0], 'liens')
       expect(res.status).toBe(400)
     })
 
     it('should only let the current side operatives guess', async () => {
       const game = await setupPlayingGame()
-      await giveClue(game, game.redSpyId, [0, 1], 'lien')
-      expect((await submitGuess(game, game.redSpyId, 'lien')).status).toBe(403)
-      expect((await submitGuess(game, game.blueOperativeId, 'lien')).status).toBe(403)
+      await giveClue(game, game.redSpyId, [0, 1], 'liens')
+      expect((await submitGuess(game, game.redSpyId, 'liens')).status).toBe(403)
+      expect((await submitGuess(game, game.blueOperativeId, 'liens')).status).toBe(403)
     })
 
     it('should validate the cards for the guessing side and reveal the word when found', async () => {
       const game = await setupPlayingGame()
-      await giveClue(game, game.redSpyId, [0, 1], 'lien')
+      await giveClue(game, game.redSpyId, [0, 1], 'liens')
 
       const wrongRes = await submitGuess(game, game.redOperativeId, 'chaine')
       expect(wrongRes.body.currentRound.currentClue.attemptsRemaining).toBe(1)
 
-      const foundRes = await submitGuess(game, game.redOperativeId, 'LIEN')
+      const foundRes = await submitGuess(game, game.redOperativeId, 'LIENS')
       expect(foundRes.status).toBe(201)
       expect(foundRes.body.currentRound).toMatchObject({
         phase: 'CLUE',
         currentTurn: 'blue',
         validatedCards: [{ wordIndex: 0, side: 'red' }, { wordIndex: 1, side: 'red' }],
-        scores: { red: 2, blue: 0 },
-        resolvedClues: [{ outcome: 'found', validatedBy: 'red', secretWord: 'lien' }],
+        scores: { red: 9, blue: 0, coop: 0 },
+        resolvedClues: [{ outcome: 'found', validatedBy: 'red', secretWord: 'liens' }],
       })
 
       const [clue] = await getClueGivenPayloads(game, game.blueOperativeId)
-      expect(clue.secretWord).toBe('lien')
+      expect(clue.secretWord).toBeUndefined()
+      const timelineRes = await api()
+        .get(`/games/${game.gameId}/timeline`)
+        .query({ roundId: game.roundId, offset: 0, pageSize: 100 })
+        .set('X-Player-Id', game.blueOperativeId)
+      const resolvedItem = timelineRes.body.data.find((item: { eventType?: string }) => item.eventType === 'CLUE_RESOLVED')
+      expect(resolvedItem.payload.secretWord).toBe('liens')
     })
 
     it('should validate the cards for the opposite side when it steals the word', async () => {
       const game = await setupPlayingGame()
-      await giveClue(game, game.redSpyId, [2, 3], 'lien')
+      await giveClue(game, game.redSpyId, [2, 3], 'liens')
       await submitGuess(game, game.redOperativeId, 'nope')
       const stealRes = await submitGuess(game, game.redOperativeId, 'encore')
       expect(stealRes.body.currentRound.phase).toBe('STEAL')
 
-      expect((await submitGuess(game, game.redOperativeId, 'lien')).status).toBe(403)
-      const stolenRes = await submitGuess(game, game.blueSpyId, 'lien')
+      expect((await submitGuess(game, game.redOperativeId, 'liens')).status).toBe(403)
+      const stolenRes = await submitGuess(game, game.blueSpyId, 'liens')
       expect(stolenRes.body.currentRound).toMatchObject({
         phase: 'CLUE',
         currentTurn: 'blue',
         validatedCards: [{ wordIndex: 2, side: 'blue' }, { wordIndex: 3, side: 'blue' }],
-        resolvedClues: [{ outcome: 'stolen', validatedBy: 'blue', secretWord: 'lien' }],
+        resolvedClues: [{ outcome: 'stolen', validatedBy: 'blue', secretWord: 'liens' }],
       })
     })
 
@@ -278,20 +285,35 @@ describe('GamesController (e2e)', () => {
       expect(JSON.stringify(timelineRes.body)).not.toContain('mystere')
     })
 
-    it('should end the game once a score can no longer be caught up', async () => {
-      const game = await setupPlayingGame({ wordCount: 6 })
-      await giveClue(game, game.redSpyId, [0, 1, 2, 3], 'lien')
-      const res = await submitGuess(game, game.redOperativeId, 'lien')
+    it('should end the game once a side reaches the winning score', async () => {
+      const game = await setupPlayingGame({ wordCount: 25 })
+      await giveClue(game, game.redSpyId, [0, 1, 2, 3, 4], 'abcdefghijkl')
+      await submitGuess(game, game.redOperativeId, 'abcdefghijkl')
+      await giveClue(game, game.blueSpyId, [5, 6], 'mnopqr')
+      await submitGuess(game, game.blueOperativeId, 'zzzzzz')
+      await submitGuess(game, game.blueOperativeId, 'yyyyyy')
+      await submitGuess(game, game.redOperativeId, 'xxxxxx')
+      await giveClue(game, game.redSpyId, [7, 8, 9, 10, 11], 'mnopqrstuvwx')
+      const res = await submitGuess(game, game.redOperativeId, 'mnopqrstuvwx')
 
       expect(res.body.status).toBe('FINISHED')
       expect(res.body.winningSide).toBe('red')
       expect(res.body.isDraw).toBe(false)
+      expect(res.body.currentRound.scores.red).toBeGreaterThanOrEqual(40)
+    })
+
+    it('should open the steal when an operative passes', async () => {
+      const game = await setupPlayingGame()
+      await giveClue(game, game.redSpyId, [0, 1], 'liens')
+      const res = await api().post(`/games/${game.gameId}/rounds/current/pass`).set('X-Player-Id', game.redOperativeId)
+      expect(res.status).toBe(201)
+      expect(res.body.currentRound.phase).toBe('STEAL')
     })
 
     it('should rotate the spymaster of the side whose turn ended', async () => {
       const game = await setupPlayingGame({ rules: { ...DEFAULT_RULES, spyRotation: true } })
-      await giveClue(game, game.redSpyId, [0, 1], 'lien')
-      const res = await submitGuess(game, game.redOperativeId, 'lien')
+      await giveClue(game, game.redSpyId, [0, 1], 'liens')
+      const res = await submitGuess(game, game.redOperativeId, 'liens')
 
       const spyIds = res.body.players.filter((player: { isSpy?: boolean }) => player.isSpy).map((player: { id: string }) => player.id)
       expect(spyIds).toEqual(expect.arrayContaining([game.redOperativeId, game.blueSpyId]))

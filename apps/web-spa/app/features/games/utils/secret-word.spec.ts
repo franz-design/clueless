@@ -48,8 +48,13 @@ describe('findSecretWordDraftError', () => {
       .toBe('Un seul mot : lettres et tirets uniquement')
   })
 
-  it('rejects a grid label ignoring case and accents', () => {
+  it('rejects a word shorter than 5 letters', () => {
     expect(findSecretWordDraftError({ words: inputWords, selectedCount: 2, minCardsPerClue: 2, secretWord: 'ETE' }))
+      .toBe('Le mot doit contenir au moins 5 lettres')
+  })
+
+  it('rejects a grid label ignoring case and accents', () => {
+    expect(findSecretWordDraftError({ words: inputWords, selectedCount: 2, minCardsPerClue: 2, secretWord: 'POMME' }))
       .toBe('Le mot ne doit pas être dans la grille')
   })
 })

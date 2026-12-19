@@ -20,7 +20,7 @@ It started as a copy of the [codenames](https://github.com/franz-design/codename
 
 Players join with a **pseudo** only (no accounts). Game state is **event-sourced**: each action is persisted, then the API recomputes state and pushes it over WebSocket. Word packs and optional custom words feed the grid.
 
-The secret word stays with its author until it is found or stolen; a word nobody found is never revealed. The host tunes attempts per clue, difficulty (letters shown in the pattern), minimum cards per clue, and spy rotation in the lobby. Full rules: [docs/rules.md](docs/rules.md).
+The secret word stays with its author until it is found or stolen; a word nobody found is never revealed. The host tunes play mode (teams or two-player coop), attempts per clue, difficulty (letters shown in the pattern), minimum cards per clue, and spy rotation in the lobby. A side wins by reaching 40 points. Full rules: [docs/rules.md](docs/rules.md).
 
 See [docs/README.md](docs/README.md) for rules, architecture, and coding guidelines.
 
