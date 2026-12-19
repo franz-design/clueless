@@ -1,5 +1,5 @@
+import type { ReactNode } from 'react'
 import type { GameStatePlayer, Side } from '../types'
-import { Badge } from '@clueless/ui/components/primitives/badge'
 import { Button } from '@clueless/ui/components/primitives/button'
 import {
   DropdownMenu,
@@ -17,12 +17,43 @@ interface LobbyPlayersListProps {
   creatorToken: string | null
   onKickPlayer: (playerId: string) => void
   onDesignateSpy?: (playerId: string) => void
+  /** The current player volunteers as spy of their own team */
+  onBecomeSpy: () => void
   isKicking?: boolean
   isDesignatingSpy?: boolean
+  isBecomingSpy?: boolean
   currentPlayer: GameStatePlayer | null
   onSelectSide: (side: Side) => void
   playMode?: 'teams' | 'coop'
+  isReadOnly?: boolean
 }
+
+const TEAM_TITLES: Record<Side, string> = {
+  red: 'Équipe rouge',
+  blue: 'Équipe bleue',
+  coop: 'Les deux joueurs',
+}
+
+const CARD_STYLES: Record<Side, string> = {
+  red: 'bg-red border-red-dark shadow-[4px_4px_0px_0px_#A11734]',
+  blue: 'bg-blue border-blue-dark shadow-[4px_4px_0px_0px_#42689F]',
+  coop: 'bg-blue border-blue-dark shadow-[4px_4px_0px_0px_#42689F]',
+}
+
+const HEADER_STYLES: Record<Side, string> = {
+  red: 'border-red-dark bg-red-dark/60',
+  blue: 'border-blue-dark bg-blue-dark/60',
+  coop: 'border-blue-dark bg-blue-dark/60',
+}
+
+/** White chip with the team's hard shadow, as in the in-game team cards */
+const CHIP_STYLES: Record<Side, string> = {
+  red: 'bg-white text-red shadow-[2px_2px_0px_0px_#A11734]',
+  blue: 'bg-white text-blue-dark shadow-[2px_2px_0px_0px_#42689F]',
+  coop: 'bg-white text-blue-dark shadow-[2px_2px_0px_0px_#42689F]',
+}
+
+const SEAT_LABEL = 'mb-1 text-[11px] font-bold uppercase tracking-wide text-white/75'
 
 export function LobbyPlayersList({
   players,
@@ -31,164 +62,134 @@ export function LobbyPlayersList({
   creatorToken,
   onKickPlayer,
   onDesignateSpy,
+  onBecomeSpy,
   isKicking = false,
   isDesignatingSpy = false,
+  isBecomingSpy = false,
   currentPlayer,
   onSelectSide,
   playMode = 'teams',
+  isReadOnly = false,
 }: LobbyPlayersListProps) {
-  const canKick = isCreator && Boolean(creatorToken)
-  const canDesignateSpy = isCreator && Boolean(creatorToken) && Boolean(onDesignateSpy)
-  const redPlayers = players.filter(p => p.side === 'red')
-  const bluePlayers = players.filter(p => p.side === 'blue')
-  const coopPlayers = players.filter(p => p.side === 'coop')
-  const unassignedPlayers = players.filter(p => !p.side || (playMode === 'teams' && p.side === 'coop') || (playMode === 'coop' && p.side !== 'coop'))
+  const canManage = isCreator && Boolean(creatorToken) && !isReadOnly
+  const sides: Side[] = playMode === 'coop' ? ['coop'] : ['red', 'blue']
+  const unassignedPlayers = players.filter(player => !player.side || !sides.includes(player.side))
 
-  if (playMode === 'coop') {
-    return (
-      <div className="flex flex-col gap-4">
-        <div className="bg-blue rounded-lg p-4">
-          <div className="flex justify-between items-start mb-4">
-            <h3 className="mb-2 text-sm font-bold text-white">Les deux joueurs</h3>
-            {currentPlayer && currentPlayer.side !== 'coop' && (
-              <Button variant="blue" size="sm" onClick={() => onSelectSide('coop')}>Rejoindre</Button>
-            )}
-          </div>
-          <div className="flex gap-2 flex-wrap">
-            {coopPlayers.map(player => (
-              <PlayerBlock
-                key={player.id}
-                player={player}
-                isCurrentPlayer={player.id === currentPlayerId}
-                canKick={canKick}
-                canDesignateSpy={canDesignateSpy}
-                onKick={() => onKickPlayer(player.id)}
-                onDesignateSpy={onDesignateSpy ? () => onDesignateSpy(player.id) : undefined}
-                isKicking={isKicking}
-                isDesignatingSpy={isDesignatingSpy}
-              />
-            ))}
-          </div>
-        </div>
-        {unassignedPlayers.length > 0 && (
-          <div>
-            <h3 className="mb-2 text-sm font-bold text-black">En attente</h3>
-            <div className="flex gap-2 flex-wrap">
-              {unassignedPlayers.map(player => (
-                <PlayerBlock
-                  key={player.id}
-                  player={player}
-                  isCurrentPlayer={player.id === currentPlayerId}
-                  canKick={canKick}
-                  canDesignateSpy={false}
-                  onKick={() => onKickPlayer(player.id)}
-                  isKicking={isKicking}
-                  isDesignatingSpy={isDesignatingSpy}
-                  className="border border-black"
-                />
-              ))}
-            </div>
-          </div>
-        )}
-      </div>
-    )
-  }
+  const renderChip = (player: GameStatePlayer, side: Side | null): ReactNode => (
+    <PlayerChip
+      key={player.id}
+      player={player}
+      side={side}
+      isCurrentPlayer={player.id === currentPlayerId}
+      canKick={canManage && player.id !== currentPlayerId}
+      canDesignateSpy={canManage && side !== null && !player.isSpy && Boolean(onDesignateSpy)}
+      onKick={() => onKickPlayer(player.id)}
+      onDesignateSpy={() => onDesignateSpy?.(player.id)}
+      isKicking={isKicking}
+      isDesignatingSpy={isDesignatingSpy}
+    />
+  )
 
   return (
     <div className="flex flex-col gap-4">
-      <div className="bg-red rounded-lg p-4">
-        <div className="flex justify-between items-start mb-4">
-          <h3 className="mb-2 text-sm font-bold text-white">Équipe rouge</h3>
-          {(!currentPlayer?.side || currentPlayer?.side === 'blue') && (
-            <Button variant="red" size="sm" onClick={() => onSelectSide('red')}>Rejoindre</Button>
-          )}
-        </div>
-        <div className="flex gap-2 flex-wrap">
-          {redPlayers.map(player => (
-            <PlayerBlock
-              key={player.id}
-              player={player}
-              isCurrentPlayer={player.id === currentPlayerId}
-              canKick={canKick}
-              canDesignateSpy={canDesignateSpy}
-              onKick={() => onKickPlayer(player.id)}
-              onDesignateSpy={onDesignateSpy ? () => onDesignateSpy(player.id) : undefined}
-              isKicking={isKicking}
-              isDesignatingSpy={isDesignatingSpy}
-            />
-          ))}
-        </div>
-      </div>
+      <div className={cn('grid gap-4', sides.length > 1 && 'sm:grid-cols-2')}>
+        {sides.map((side) => {
+          const team = players.filter(player => player.side === side)
+          const spies = team.filter(player => player.isSpy)
+          const agents = team.filter(player => !player.isSpy)
+          const isMyTeam = currentPlayer?.side === side
+          const canJoin = !isReadOnly && currentPlayer != null && !isMyTeam
+          const canBecomeSpy = !isReadOnly && isMyTeam && !currentPlayer?.isSpy
 
-      <div className="bg-blue rounded-lg p-4">
-        <div className="flex justify-between items-start mb-4">
-          <h3 className="mb-2 text-sm font-bold text-white">Équipe bleue</h3>
-          {(!currentPlayer?.side || currentPlayer?.side === 'red') && (
-            <Button variant="blue" size="sm" onClick={() => onSelectSide('blue')}>Rejoindre</Button>
-          )}
-        </div>
-        <div className="flex gap-2 flex-wrap">
-          {bluePlayers.map(player => (
-            <PlayerBlock
-              key={player.id}
-              player={player}
-              isCurrentPlayer={player.id === currentPlayerId}
-              canKick={canKick}
-              canDesignateSpy={canDesignateSpy}
-              onKick={() => onKickPlayer(player.id)}
-              onDesignateSpy={onDesignateSpy ? () => onDesignateSpy(player.id) : undefined}
-              isKicking={isKicking}
-              isDesignatingSpy={isDesignatingSpy}
-            />
-          ))}
-        </div>
+          return (
+            <section
+              key={side}
+              className={cn('flex flex-col overflow-hidden rounded-lg border text-white', CARD_STYLES[side])}
+              aria-label={TEAM_TITLES[side]}
+            >
+              <header className={cn('flex min-h-11 items-center justify-between gap-2 border-b-2 px-3 py-1.5', HEADER_STYLES[side])}>
+                <h3 className="text-sm font-bold">
+                  {TEAM_TITLES[side]}
+                  <span className="ml-1.5 font-normal text-white/70 tabular-nums">{team.length}</span>
+                </h3>
+                {canJoin && (
+                  <button
+                    type="button"
+                    onClick={() => onSelectSide(side)}
+                    className={cn('rounded-md px-2.5 py-1 text-xs font-bold transition-transform hover:-translate-y-px', CHIP_STYLES[side])}
+                  >
+                    Rejoindre
+                  </button>
+                )}
+              </header>
+
+              <div className="flex flex-1 flex-col gap-3 p-3">
+                <div>
+                  <p className={SEAT_LABEL}>Espion</p>
+                  <ul className="flex flex-wrap items-center gap-1.5">
+                    {spies.map(player => renderChip(player, side))}
+                    {spies.length === 0 && (
+                      <li className="rounded-md border border-dashed border-white/60 px-2 py-1 text-xs italic text-white/80">
+                        À désigner
+                      </li>
+                    )}
+                    {canBecomeSpy && (
+                      <li>
+                        <button
+                          type="button"
+                          onClick={onBecomeSpy}
+                          disabled={isBecomingSpy}
+                          className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-bold text-white underline-offset-2 hover:underline disabled:opacity-60"
+                        >
+                          <HatGlasses className="size-3.5" />
+                          {spies.length === 0 ? 'Devenir espion' : 'Prendre sa place'}
+                        </button>
+                      </li>
+                    )}
+                  </ul>
+                </div>
+                <div>
+                  <p className={SEAT_LABEL}>{side === 'coop' ? 'Agent' : 'Agents'}</p>
+                  <ul className="flex flex-wrap gap-1.5">
+                    {agents.map(player => renderChip(player, side))}
+                    {agents.length === 0 && <li className="py-1 text-xs italic text-white/70">Aucun agent</li>}
+                  </ul>
+                </div>
+              </div>
+            </section>
+          )
+        })}
       </div>
 
       {unassignedPlayers.length > 0 && (
-        <div>
-          <h3 className="mb-2 text-sm font-bold text-black">
-            Sans équipe
-          </h3>
-          <div className="flex gap-2 flex-wrap">
-            {unassignedPlayers.map(player => (
-              <PlayerBlock
-                key={player.id}
-                player={player}
-                isCurrentPlayer={player.id === currentPlayerId}
-                canKick={canKick}
-                canDesignateSpy={false}
-                onKick={() => onKickPlayer(player.id)}
-                isKicking={isKicking}
-                isDesignatingSpy={isDesignatingSpy}
-                className="border border-black"
-              />
-            ))}
-          </div>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 rounded-lg border border-dashed border-primary-border px-3 py-2">
+          <p className="text-xs font-bold uppercase tracking-wide text-muted-foreground">
+            {playMode === 'coop' ? 'En attente' : 'Sans équipe'}
+          </p>
+          <ul className="flex flex-wrap gap-1.5">
+            {unassignedPlayers.map(player => renderChip(player, null))}
+          </ul>
         </div>
-      )}
-
-      {players.length === 0 && (
-        <p className="text-sm text-muted-foreground">Aucun joueur dans le lobby</p>
       )}
     </div>
   )
 }
 
-interface PlayerBlockProps {
-  className?: string
+interface PlayerChipProps {
   player: GameStatePlayer
+  side: Side | null
   isCurrentPlayer: boolean
   canKick: boolean
   canDesignateSpy: boolean
   onKick: () => void
-  onDesignateSpy?: () => void
+  onDesignateSpy: () => void
   isKicking: boolean
   isDesignatingSpy: boolean
 }
 
-function PlayerBlock({
-  className,
+function PlayerChip({
   player,
+  side,
   isCurrentPlayer,
   canKick,
   canDesignateSpy,
@@ -196,45 +197,36 @@ function PlayerBlock({
   onDesignateSpy,
   isKicking,
   isDesignatingSpy,
-}: PlayerBlockProps) {
-  const showDropdown
-    = (canKick && !isCurrentPlayer)
-      || (canDesignateSpy && Boolean(player.side))
+}: PlayerChipProps) {
+  const hasMenu = canKick || canDesignateSpy
 
   return (
-    <li className={cn('flex items-center justify-between rounded-lg bg-white px-3 py-1.5', className)}>
-      <div className="flex items-center gap-2">
-        <span className="text-sm font-medium">{player.name}</span>
-        {player.isSpy && (
-          <Badge variant="secondary" className={cn('py-1 relative -right-[6px]', player.side === 'red' ? 'bg-red text-white' : 'bg-blue text-white')}>
-            <HatGlasses className="size-4" />
-          </Badge>
-        )}
-      </div>
-      {showDropdown && (
+    <li
+      className={cn(
+        'flex max-w-full items-center gap-1 rounded-md py-1 pl-2 text-sm font-bold',
+        hasMenu ? 'pr-0.5' : 'pr-2',
+        side ? CHIP_STYLES[side] : 'border border-primary-border bg-white text-primary-foreground',
+      )}
+    >
+      <span className="truncate">{player.name}</span>
+      {isCurrentPlayer && <span className="shrink-0 text-[10px] font-medium opacity-70">(vous)</span>}
+      {hasMenu && (
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button variant="ghost" size="icon" className="size-6 relative -right-[6px]">
-              <MoreVerticalIcon className="size-4" />
-              <span className="sr-only">Options</span>
+            <Button variant="ghost" size="icon" className="size-5 shrink-0">
+              <MoreVerticalIcon className="size-3.5" />
+              <span className="sr-only">{`Options pour ${player.name}`}</span>
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            {canDesignateSpy && player.side && onDesignateSpy && (
-              <DropdownMenuItem
-                onClick={onDesignateSpy}
-                disabled={isDesignatingSpy}
-              >
+            {canDesignateSpy && (
+              <DropdownMenuItem onClick={onDesignateSpy} disabled={isDesignatingSpy}>
                 <HatGlasses className="size-4" />
                 Désigner espion
               </DropdownMenuItem>
             )}
-            {canKick && !isCurrentPlayer && (
-              <DropdownMenuItem
-                variant="destructive"
-                onClick={onKick}
-                disabled={isKicking}
-              >
+            {canKick && (
+              <DropdownMenuItem variant="destructive" onClick={onKick} disabled={isKicking}>
                 <UserXIcon className="size-4" />
                 Éjecter
               </DropdownMenuItem>

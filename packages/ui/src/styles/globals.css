@@ -273,7 +273,7 @@
     width: 1.35rem;
     height: 1.35rem;
     border-radius: 9999px;
-    border-width: 1px;
+    border-width: 2px;
     border-style: solid;
     color: #fff;
     font-size: 0.62rem;
@@ -281,17 +281,141 @@
     line-height: 1;
     letter-spacing: -0.03em;
     transform: translate(-50%, -50%);
-    will-change: left, top, opacity;
+    will-change: left, top, opacity, transform;
   }
   .score-token-red {
     background: var(--red);
-    border-color: var(--red-dark);
+    border-color: #fff;
     box-shadow: 2px 2px 0 0 #A11734;
   }
   .score-token-blue {
     background: var(--blue);
-    border-color: var(--blue-dark);
+    border-color: #fff;
     box-shadow: 2px 2px 0 0 #42689F;
+  }
+  /* Card launch: a ring the shape of the card snaps outward as the token leaves */
+  .score-burst {
+    position: absolute;
+    border-width: 3px;
+    border-style: solid;
+    border-radius: 12px;
+    pointer-events: none;
+    animation: score-burst 520ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+  }
+  .score-burst-red { border-color: var(--red); }
+  .score-burst-blue { border-color: var(--blue-dark); }
+  @keyframes score-burst {
+    from { transform: scale(1); opacity: 1; }
+    to { transform: scale(1.18); opacity: 0; }
+  }
+
+  /* Gauge impact: a white shockwave where the token lands */
+  .score-impact {
+    position: absolute;
+    width: 1.75rem;
+    height: 1.75rem;
+    border-radius: 9999px;
+    border: 3px solid #fff;
+    transform: translate(-50%, -50%) scale(0.4);
+    pointer-events: none;
+    animation: score-impact 480ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+  }
+  @keyframes score-impact {
+    from { transform: translate(-50%, -50%) scale(0.4); opacity: 1; }
+    to { transform: translate(-50%, -50%) scale(2.6); opacity: 0; }
+  }
+
+  /* Gauge feedback when its score goes up */
+  .score-bump {
+    animation: score-bump 420ms cubic-bezier(0.3, 1.6, 0.5, 1);
+  }
+  @keyframes score-bump {
+    0% { transform: scale(1); }
+    35% { transform: scale(1.22); }
+    100% { transform: scale(1); }
+  }
+  .score-gauge-flash {
+    animation: score-gauge-flash 520ms ease-out forwards;
+  }
+  @keyframes score-gauge-flash {
+    0% { opacity: 0.6; }
+    100% { opacity: 0; }
+  }
+  .score-gain {
+    animation: score-gain 900ms cubic-bezier(0.2, 0.7, 0.3, 1) forwards;
+  }
+  @keyframes score-gain {
+    0% { transform: translate(-50%, 0) scale(0.6); opacity: 0; }
+    20% { transform: translate(-50%, -6px) scale(1.15); opacity: 1; }
+    100% { transform: translate(-50%, -26px) scale(1); opacity: 0; }
+  }
+  .score-gauge-fill {
+    background-image: repeating-linear-gradient(
+      -45deg,
+      rgb(255 255 255 / 0) 0 4px,
+      rgb(0 0 0 / 0.06) 4px 6px
+    );
+  }
+
+  /* Wrong guess: the pattern shakes and flashes red, the new wrong word pops.
+     Two twin classes alternate so each miss restarts the animation without a remount. */
+  .guess-miss {
+    animation: guess-shake 420ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+  }
+  .guess-miss-alt {
+    animation: guess-shake-alt 420ms cubic-bezier(0.36, 0.07, 0.19, 0.97);
+  }
+  @keyframes guess-shake {
+    10%, 90% { transform: translateX(-1px); }
+    20%, 80% { transform: translateX(2px); }
+    30%, 50%, 70% { transform: translateX(-5px); }
+    40%, 60% { transform: translateX(5px); }
+  }
+  @keyframes guess-shake-alt {
+    10%, 90% { transform: translateX(-1px); }
+    20%, 80% { transform: translateX(2px); }
+    30%, 50%, 70% { transform: translateX(-5px); }
+    40%, 60% { transform: translateX(5px); }
+  }
+  .guess-miss [data-hint-box] {
+    animation: guess-miss-box 900ms ease-out;
+  }
+  .guess-miss-alt [data-hint-box] {
+    animation: guess-miss-box-alt 900ms ease-out;
+  }
+  @keyframes guess-miss-box {
+    0%, 45% {
+      border-color: var(--red);
+      background-color: color-mix(in srgb, var(--red) 14%, white);
+    }
+  }
+  @keyframes guess-miss-box-alt {
+    0%, 45% {
+      border-color: var(--red);
+      background-color: color-mix(in srgb, var(--red) 14%, white);
+    }
+  }
+  .guess-miss-chip {
+    animation: guess-miss-chip 1400ms ease-out;
+  }
+  @keyframes guess-miss-chip {
+    0% { transform: scale(1.3); background-color: var(--red); color: #fff; }
+    25%, 55% { transform: scale(1); background-color: var(--red); color: #fff; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .score-burst,
+    .score-impact,
+    .score-bump,
+    .score-gauge-flash,
+    .score-gain,
+    .guess-miss,
+    .guess-miss-alt,
+    .guess-miss [data-hint-box],
+    .guess-miss-alt [data-hint-box],
+    .guess-miss-chip {
+      animation-duration: 1ms;
+    }
   }
   .wiggle {
     animation: wiggle 5s ease-in-out infinite;

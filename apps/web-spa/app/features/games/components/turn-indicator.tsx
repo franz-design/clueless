@@ -2,10 +2,17 @@ import type { GameTimerSettings, RoundState, Side } from '../types'
 import { cn } from '@clueless/ui/lib/utils'
 import { useEffect, useMemo, useState } from 'react'
 
+export interface ClueSelectionProgress {
+  selectedCount: number
+  minCardsPerClue: number
+}
+
 export interface TurnIndicatorProps {
   round: RoundState
   timerSettings: GameTimerSettings | null | undefined
   isUserTurn: boolean
+  /** Spy's card selection, shown while they build their clue */
+  clueSelection?: ClueSelectionProgress
   className?: string
 }
 
@@ -42,10 +49,18 @@ function getPhaseMessage(round: RoundState): string {
   return `L'équipe ${SIDE_LABELS[stealingSide]} tente un vol`
 }
 
+function getClueSelectionMessage({ selectedCount, minCardsPerClue }: ClueSelectionProgress): string {
+  const missingCount = minCardsPerClue - selectedCount
+  if (missingCount > 0)
+    return `Sélectionnez encore ${missingCount} carte${missingCount > 1 ? 's' : ''}`
+  return `${selectedCount} cartes sélectionnées`
+}
+
 export function TurnIndicator({
   round,
   timerSettings,
   isUserTurn,
+  clueSelection,
   className,
 }: TurnIndicatorProps) {
   const { currentTurn, turnStartedAt } = round
@@ -95,8 +110,13 @@ export function TurnIndicator({
         />
       )}
 
-      <span className="relative z-10 text-sm font-bold">
-        {isUserTurn ? 'C\'est à vous !' : ''}
+      <span className="relative z-10 text-sm">
+        {isUserTurn && <span className="font-bold">C&apos;est à vous !</span>}
+        {isUserTurn && clueSelection && (
+          <span className="ml-2 rounded-full bg-white/20 px-2 py-0.5 text-xs font-bold tabular-nums">
+            {getClueSelectionMessage(clueSelection)}
+          </span>
+        )}
       </span>
       <span className="relative z-10 text-sm">
         {getPhaseMessage(round)}

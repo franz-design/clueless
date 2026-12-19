@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import {
   easeInOutCubic,
-  readFlightOpacity,
   readQuadraticPoint,
   readScoreFlightTotalMs,
+  readTokenFrame,
   SCORE_CARD_POINTS,
   SCORE_FLIGHT_DURATION_MS,
   SCORE_FLIGHT_STAGGER_MS,
+  SCORE_LAUNCH_MS,
 } from './score-flight-path'
 
 describe('score card points', () => {
@@ -25,15 +26,31 @@ describe('easeInOutCubic', () => {
   })
 })
 
-describe('readFlightOpacity', () => {
-  it('fades in at the start and fades out at the end', () => {
-    expect(readFlightOpacity(0)).toBe(0)
-    expect(readFlightOpacity(1)).toBe(0)
-    expect(readFlightOpacity(0.5)).toBe(1)
-    expect(readFlightOpacity(0.09)).toBeGreaterThan(0)
-    expect(readFlightOpacity(0.09)).toBeLessThan(1)
-    expect(readFlightOpacity(0.91)).toBeGreaterThan(0)
-    expect(readFlightOpacity(0.91)).toBeLessThan(1)
+describe('readTokenFrame', () => {
+  it('is hidden before its own start', () => {
+    expect(readTokenFrame(-1)).toMatchObject({ opacity: 0, scale: 0, hasLanded: false })
+  })
+
+  it('pops over the card before leaving it', () => {
+    const midLaunch = readTokenFrame(SCORE_LAUNCH_MS * 0.6)
+    expect(midLaunch.t).toBe(0)
+    expect(midLaunch.opacity).toBe(1)
+    expect(midLaunch.scale).toBeGreaterThan(1)
+  })
+
+  it('flies the arc fully visible, then shrinks and fades into the gauge', () => {
+    const cruise = readTokenFrame(SCORE_LAUNCH_MS + SCORE_FLIGHT_DURATION_MS * 0.5)
+    expect(cruise.t).toBeCloseTo(0.5)
+    expect(cruise.opacity).toBe(1)
+
+    const landing = readTokenFrame(SCORE_LAUNCH_MS + SCORE_FLIGHT_DURATION_MS * 0.9)
+    expect(landing.opacity).toBeGreaterThan(0)
+    expect(landing.opacity).toBeLessThan(1)
+    expect(landing.scale).toBeLessThan(cruise.scale)
+  })
+
+  it('lands once the flight is over', () => {
+    expect(readTokenFrame(SCORE_LAUNCH_MS + SCORE_FLIGHT_DURATION_MS)).toMatchObject({ t: 1, opacity: 0, hasLanded: true })
   })
 })
 
@@ -55,7 +72,7 @@ describe('readQuadraticPoint', () => {
 describe('readScoreFlightTotalMs', () => {
   it('covers the last staggered token', () => {
     expect(readScoreFlightTotalMs(0)).toBe(0)
-    expect(readScoreFlightTotalMs(1)).toBe(SCORE_FLIGHT_DURATION_MS)
-    expect(readScoreFlightTotalMs(3)).toBe(SCORE_FLIGHT_DURATION_MS + 2 * SCORE_FLIGHT_STAGGER_MS)
+    expect(readScoreFlightTotalMs(1)).toBe(SCORE_LAUNCH_MS + SCORE_FLIGHT_DURATION_MS)
+    expect(readScoreFlightTotalMs(3)).toBe(SCORE_LAUNCH_MS + SCORE_FLIGHT_DURATION_MS + 2 * SCORE_FLIGHT_STAGGER_MS)
   })
 })

@@ -13,7 +13,7 @@ export interface HintPatternProps {
 
 const BOX_SIZE_STYLES: Record<NonNullable<HintPatternProps['size']>, string> = {
   sm: 'h-7 w-6 text-sm',
-  md: 'h-11 w-9 text-xl',
+  md: 'h-10 w-8 text-lg',
 }
 
 export function HintPattern({ pattern, typedLetters = '', isFocused = false, size = 'md', className }: HintPatternProps) {
@@ -43,6 +43,7 @@ export function HintPattern({ pattern, typedLetters = '', isFocused = false, siz
               typedLetter && 'border-blue-dark',
               isActive && 'border-blue-dark ring-2 ring-blue-dark/30',
             )}
+            data-hint-box={isHidden ? '' : undefined}
             aria-hidden
           >
             {isHidden ? typedLetter ?? '' : character}

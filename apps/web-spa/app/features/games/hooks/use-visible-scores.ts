@@ -1,5 +1,6 @@
 import type { RoundState, Side } from '../types'
 import { useState } from 'react'
+import { SCORE_CARD_POINTS } from '../utils/score-flight-path'
 
 const EMPTY_SCORES: Record<Side, number> = { red: 0, blue: 0, coop: 0 }
 
@@ -21,10 +22,12 @@ function shouldHoldScoreFill(round: RoundState | null): boolean {
 }
 
 /**
- * Holds the previous scores until flying +2 tokens reach the gauge.
+ * Holds the previous scores while +2 tokens fly: each landing adds its points,
+ * then the release settles on the real score (the letter bonus lands last).
  */
 export function useVisibleScores(round: RoundState | null): {
   visibleScores: Record<Side, number>
+  landScorePoints: (side: Side) => void
   releaseVisibleScores: () => void
 } {
   const flightKey = readFlightKey(round)
@@ -45,9 +48,16 @@ export function useVisibleScores(round: RoundState | null): {
     setVisibleScores(currentScores)
   }
 
+  const landScorePoints = (side: Side): void => {
+    setVisibleScores(previous => ({
+      ...previous,
+      [side]: Math.min(currentScores[side], previous[side] + SCORE_CARD_POINTS),
+    }))
+  }
+
   const releaseVisibleScores = (): void => {
     setVisibleScores(currentScores)
   }
 
-  return { visibleScores, releaseVisibleScores }
+  return { visibleScores, landScorePoints, releaseVisibleScores }
 }

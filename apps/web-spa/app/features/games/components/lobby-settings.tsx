@@ -1,5 +1,6 @@
 import type { AppliedCustomWordPool, GameRules, GameTimerSettings, GameWordPackSlug } from '../types'
 import { LobbyRulesSettingsPanel } from './lobby-rules-settings-panel'
+import { SettingSection } from './lobby-setting-controls'
 import { LobbyTimerSettingsPanel } from './lobby-timer-settings-panel'
 import { LobbyWordPackPanel } from './lobby-word-pack-panel'
 
@@ -25,20 +26,21 @@ export function LobbySettings({
   onApplyCustomPool,
 }: LobbySettingsProps) {
   return (
-    <div className="flex flex-col gap-4">
-      <LobbyWordPackPanel
-        wordPack={wordPack}
-        customPool={customPool}
-        onWordPackChange={onWordPackChange}
-        onApplyCustomPool={onApplyCustomPool}
-      />
-      <LobbyRulesSettingsPanel rules={rules} onRulesChange={onRulesChange} />
-      <LobbyTimerSettingsPanel
-        timerSettings={timerSettings}
-        onTimerChange={(settings) => {
-          onTimerChange(settings)
-        }}
-      />
+    <div className="flex flex-col gap-5">
+      <SettingSection title="Partie">
+        <LobbyRulesSettingsPanel rules={rules} onRulesChange={onRulesChange} />
+      </SettingSection>
+      <SettingSection title="Mots">
+        <LobbyWordPackPanel
+          wordPack={wordPack}
+          customPool={customPool}
+          onWordPackChange={onWordPackChange}
+          onApplyCustomPool={onApplyCustomPool}
+        />
+      </SettingSection>
+      <SettingSection title="Timer">
+        <LobbyTimerSettingsPanel timerSettings={timerSettings} onTimerChange={onTimerChange} />
+      </SettingSection>
     </div>
   )
 }

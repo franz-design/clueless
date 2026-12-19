@@ -792,11 +792,15 @@ export class GamesService {
           triggeredBy: playerId,
         })
       }
-      else if (guessingPhase === 'STEAL' || round.rules.playMode === 'coop') {
+      else if (guessingPhase === 'STEAL') {
         await this.resolveClue({ game, roundEntity, state, outcome: 'failed', validatedBy: null, triggeredBy: playerId })
       }
       else if (clue.attemptsRemaining <= 1) {
-        await this.startSteal({ game, roundEntity, state, reason: 'ATTEMPTS_EXHAUSTED' })
+        // Coop has no steal: running out of attempts fails the clue.
+        if (round.rules.playMode === 'coop')
+          await this.resolveClue({ game, roundEntity, state, outcome: 'failed', validatedBy: null, triggeredBy: playerId })
+        else
+          await this.startSteal({ game, roundEntity, state, reason: 'ATTEMPTS_EXHAUSTED' })
       }
 
       const response = await this.emitAndBuildResponse(gameId, playerId)

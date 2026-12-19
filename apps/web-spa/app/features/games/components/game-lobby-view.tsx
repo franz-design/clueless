@@ -1,15 +1,11 @@
+import type { LucideIcon } from '@clueless/ui/icons'
 import type { AppliedCustomWordPool, GameRules, GameState, GameTimerSettings, GameWordPackSlug, Side } from '../types'
+import type { LobbyStepTone } from '../utils/lobby-status'
 import { Button } from '@clueless/ui/components/primitives/button'
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@clueless/ui/components/primitives/card'
+import { Card, CardContent, CardHeader, CardTitle } from '@clueless/ui/components/primitives/card'
 import { toast } from '@clueless/ui/components/primitives/sonner'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@clueless/ui/components/primitives/tooltip'
-import { Shuffle, Users2 } from '@clueless/ui/icons'
+import { CircleCheckIcon, HourglassIcon, Link2Icon, MousePointerClickIcon, Shuffle } from '@clueless/ui/icons'
+import { cn } from '@clueless/ui/lib/utils'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useRef, useState } from 'react'
 import {
@@ -17,10 +13,22 @@ import {
   useGameSession,
 } from '../index'
 import { GAME_WORD_PACK_SLUG } from '../types'
-import { canStartGame, getStartBlockedMessage } from '../utils/can-start-game'
+import { readLobbyStep, readStartBlockers } from '../utils/lobby-status'
 import { LobbyPlayersList } from './lobby-players-list'
+import { LobbyRulesSummary } from './lobby-rules-summary'
 import { LobbySettings } from './lobby-settings'
-import { SpyDesignation } from './spy-designation'
+
+const STEP_ICONS: Record<LobbyStepTone, LucideIcon> = {
+  action: MousePointerClickIcon,
+  waiting: HourglassIcon,
+  ready: CircleCheckIcon,
+}
+
+const STEP_STYLES: Record<LobbyStepTone, string> = {
+  action: 'border-blue-dark bg-blue-dark text-white shadow-[3px_3px_0_0_#243449]',
+  waiting: 'border-primary-border bg-white text-primary-foreground',
+  ready: 'border-primary-border bg-white text-blue-dark',
+}
 
 interface GameLobbyViewProps {
   gameId: string
@@ -125,8 +133,6 @@ export function GameLobbyView({ gameId, gameState, readOnly = false }: GameLobby
     },
   })
 
-  const readyToStart = canStartGame(gameState)
-  const canStart = isCreator && readyToStart
   const isCoop = gameState.rulesSettings.playMode === 'coop'
 
   const handleCopyJoinLink = () => {
@@ -156,140 +162,115 @@ export function GameLobbyView({ gameId, gameState, readOnly = false }: GameLobby
     shuffleLobbyTeams()
   }
 
+  const lobbyStep = readLobbyStep({ gameState, currentPlayer: currentPlayer ?? null, isCreator })
+  const startBlockers = readStartBlockers(gameState)
+  const canStart = isCreator && startBlockers.length === 0
+  const StepIcon = STEP_ICONS[lobbyStep.tone]
+
   return (
-    <div className="flex flex-col items-center p-4">
-      <div className="w-full max-w-4xl flex flex-col gap-4">
-        <div className="flex flex-wrap items-end justify-between gap-4">
-          <h1 className="text-2xl font-bold">Lobby</h1>
-          <div className="flex items-center gap-2">
-            {!readOnly && (
-              <Button
-                variant="outline"
-                onClick={handleCopyJoinLink}
-              >
-                Copier le lien d&apos;invitation
-              </Button>
-            )}
+    <div className="flex flex-col items-center">
+      <div className={cn('flex w-full flex-col gap-4', isCreator ? 'max-w-5xl' : 'max-w-3xl')}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-col gap-1">
+            <h1 className="text-2xl font-bold">Lobby</h1>
+            {!isCreator && <LobbyRulesSummary rules={gameState.rulesSettings} timerSettings={gameState.timerSettings} />}
           </div>
+          {!readOnly && (
+            <Button variant="outline" size="sm" onClick={handleCopyJoinLink}>
+              <Link2Icon />
+              Copier le lien d&apos;invitation
+            </Button>
+          )}
         </div>
 
-        <Card className="p-0">
-          <div className="flex gap-0">
-            <div className="flex flex-col gap-4 py-6">
-              <CardHeader>
-                <div className="flex justify-between items-start gap-8">
-                  <div className="flex flex-col gap-2">
-                    <CardTitle>Joueurs</CardTitle>
-                    <CardDescription>
-                      {isCoop
-                        ? 'Deux joueurs, un espion. L’espion change à chaque tour.'
-                        : 'Choisissez votre équipe et désignez un espion par équipe'}
-                    </CardDescription>
-                  </div>
-                  {isCreator && !isCoop && (
-                    <div className="flex items-center gap-2">
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <Button
-                            size="sm"
-                            aria-label="Répartir les joueurs au hasard"
-                            disabled={
-                              readOnly
-                              || gameState.players.length === 0
-                              || isShufflingTeams
-                            }
-                            onClick={handleShufflePlayers}
-                          >
-                            <Shuffle className="w-4 h-4" />
-                            <Users2 className="w-4 h-4" />
-                          </Button>
-                        </TooltipTrigger>
-                        <TooltipContent>
-                          Répartir les joueurs au hasard
-                        </TooltipContent>
-                      </Tooltip>
-                    </div>
-                  )}
-                </div>
+        {!readOnly && (
+          <p
+            className={cn('flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-medium', STEP_STYLES[lobbyStep.tone])}
+            role="status"
+          >
+            <StepIcon className="size-4 shrink-0" />
+            {lobbyStep.message}
+          </p>
+        )}
+
+        <div className={cn('grid items-start gap-4', isCreator && 'lg:grid-cols-[minmax(0,1fr)_20rem]')}>
+          <Card className="gap-4 py-4">
+            <CardHeader className="flex flex-row items-center justify-between gap-3 px-4">
+              <CardTitle className="text-base">
+                Joueurs
+                <span className="ml-1.5 font-normal text-muted-foreground tabular-nums">{gameState.players.length}</span>
+              </CardTitle>
+              {isCreator && !isCoop && (
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={readOnly || gameState.players.length === 0 || isShufflingTeams}
+                  onClick={handleShufflePlayers}
+                >
+                  <Shuffle />
+                  Mélanger les équipes
+                </Button>
+              )}
+            </CardHeader>
+            <CardContent className="px-4">
+              <LobbyPlayersList
+                players={gameState.players}
+                currentPlayerId={playerId}
+                isCreator={isCreator}
+                creatorToken={creatorToken}
+                onKickPlayer={targetId => kickPlayer(targetId)}
+                onDesignateSpy={targetId => designatePlayerAsSpy(targetId)}
+                onBecomeSpy={() => designateSpy()}
+                isKicking={isKicking}
+                isDesignatingSpy={isDesignatingPlayerSpy}
+                isBecomingSpy={isDesignatingSpy}
+                currentPlayer={currentPlayer ?? null}
+                onSelectSide={side => chooseSide(side)}
+                playMode={gameState.rulesSettings.playMode}
+                isReadOnly={readOnly}
+              />
+            </CardContent>
+          </Card>
+
+          {isCreator && (
+            <Card className="gap-0 py-0 lg:sticky lg:top-4">
+              <CardHeader className="px-4 pt-4 pb-3">
+                <CardTitle className="text-base">Réglages</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-6">
-                <LobbyPlayersList
-                  players={gameState.players}
-                  currentPlayerId={playerId}
-                  isCreator={isCreator}
-                  creatorToken={creatorToken}
-                  onKickPlayer={targetId => kickPlayer(targetId)}
-                  onDesignateSpy={targetId => designatePlayerAsSpy(targetId)}
-                  isKicking={isKicking}
-                  isDesignatingSpy={isDesignatingPlayerSpy}
-                  currentPlayer={currentPlayer ?? null}
-                  onSelectSide={side => chooseSide(side)}
-                  playMode={gameState.rulesSettings.playMode}
+              <CardContent className="px-4 pb-4">
+                <LobbySettings
+                  timerSettings={serverTimer}
+                  onTimerChange={(settings) => {
+                    timerForStartRef.current = settings
+                  }}
+                  rules={{ ...gameState.rulesSettings, playMode: gameState.rulesSettings.playMode ?? 'teams' }}
+                  onRulesChange={rules => setRulesSettings(rules)}
+                  wordPack={wordPack}
+                  customPool={customPool}
+                  onWordPackChange={(nextPack) => {
+                    setWordPack(nextPack)
+                    setCustomPool(null)
+                  }}
+                  onApplyCustomPool={setCustomPool}
                 />
-
-                {currentPlayer && currentPlayer.side && (
-                  <div className="flex flex-col gap-2">
-                    <SpyDesignation
-                      isSpy={Boolean(currentPlayer.isSpy)}
-                      onToggleSpy={() => designateSpy()}
-                      disabled={isDesignatingSpy || currentPlayer.isSpy}
-                    />
-                  </div>
-                )}
               </CardContent>
-            </div>
-
-            {isCreator && (
-              <div className="flex flex-col gap-4 border-l py-6 w-1/2">
-                <CardHeader className="pb-2">
-                  <CardTitle>Options</CardTitle>
-                  <CardDescription>
-                    Configurez les options de la partie
-                  </CardDescription>
-                </CardHeader>
-                <CardContent className="flex flex-col justify-between flex-1 h-full px-0">
-                  <div className="border-t pt-6 flex flex-col justify-between gap-6 flex-1 h-full px-6">
-                    <LobbySettings
-                      timerSettings={serverTimer}
-                      onTimerChange={(settings) => {
-                        timerForStartRef.current = settings
-                      }}
-                      rules={{ ...gameState.rulesSettings, playMode: gameState.rulesSettings.playMode ?? 'teams' }}
-                      onRulesChange={rules => setRulesSettings(rules)}
-                      wordPack={wordPack}
-                      customPool={customPool}
-                      onWordPackChange={(nextPack) => {
-                        setWordPack(nextPack)
-                        setCustomPool(null)
-                      }}
-                      onApplyCustomPool={setCustomPool}
-                    />
-
-                    <div className="flex flex-col gap-2">
-                      {!readyToStart && (
-                        <p className="text-center text-xs italic text-muted-foreground">
-                          {getStartBlockedMessage(gameState)}
-                        </p>
-                      )}
-                      <Button
-                        onClick={() => startRound()}
-                        disabled={!canStart || isStartingRound}
-                        className="w-full"
-                      >
-                        {isStartingRound
-                          ? 'Démarrage...'
-                          : !readyToStart
-                              ? 'En attente des équipes et espions'
-                              : 'Démarrer la partie'}
-                      </Button>
-                    </div>
-                  </div>
-                </CardContent>
+              <div className="flex flex-col gap-2 border-t border-primary-border bg-primary/60 px-4 py-3">
+                {startBlockers.some(blocker => blocker !== lobbyStep.message) && (
+                  <ul className="flex flex-col gap-0.5 text-xs text-muted-foreground">
+                    {startBlockers.map(blocker => <li key={blocker}>{`• ${blocker}`}</li>)}
+                  </ul>
+                )}
+                <Button
+                  onClick={() => startRound()}
+                  disabled={!canStart || isStartingRound}
+                  className="w-full"
+                >
+                  {isStartingRound ? 'Démarrage...' : 'Démarrer la partie'}
+                </Button>
               </div>
-            )}
-
-          </div>
-        </Card>
+            </Card>
+          )}
+        </div>
       </div>
     </div>
   )

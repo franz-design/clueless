@@ -7,6 +7,7 @@ import { cn } from '@clueless/ui/lib/utils'
 import { MessageCircle } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useFinishedRecap } from '../hooks/use-finished-recap'
+import { useHeldCardReveals } from '../hooks/use-held-card-reveals'
 import { useTimelineHeightToGrid } from '../hooks/use-timeline-height-to-grid'
 import { useVisibleScores } from '../hooks/use-visible-scores'
 import { GameFinishedPanel } from './game-finished-panel'
@@ -137,7 +138,12 @@ export function GamePlayView({
   const [draft, setDraft] = useState<{ turnKey: string, indices: number[] }>({ turnKey: '', indices: [] })
   const currentPlayer = gameState.players.find(p => p.id === playerId)
   const round = gameState.currentRound
-  const { visibleScores, releaseVisibleScores } = useVisibleScores(round)
+  const { visibleScores, landScorePoints, releaseVisibleScores } = useVisibleScores(round)
+  const lastResolvedClue = round?.resolvedClues.at(-1)
+  const flightSide = lastResolvedClue?.validatedBy ?? null
+  const flightIndices = lastResolvedClue && lastResolvedClue.outcome !== 'failed' ? lastResolvedClue.wordIndices : []
+  const flightKey = round ? `${round.id}-${round.resolvedClues.length}-${flightSide ?? 'none'}` : ''
+  const { heldIndices, revealCard, revealAllCards } = useHeldCardReveals({ flightKey, flightIndices })
   const finishedRecap = useFinishedRecap({
     isFinished: gameState.status === 'FINISHED',
     round,
@@ -179,10 +185,6 @@ export function GamePlayView({
   const canGuess = !isReadOnly && !isFinished && canPlayerGuess(round, currentPlayer)
   const turnKey = buildTurnKey(round)
   const draftIndices = draft.turnKey === turnKey ? draft.indices : []
-  const lastResolvedClue = round.resolvedClues.at(-1)
-  const flightSide = lastResolvedClue?.validatedBy ?? null
-  const flightIndices = lastResolvedClue && lastResolvedClue.outcome !== 'failed' ? lastResolvedClue.wordIndices : []
-  const flightKey = `${round.id}-${round.resolvedClues.length}-${flightSide ?? 'none'}`
   const winningScore = round.winningScore
 
   const handleToggleCard = (wordIndex: number): void => {
@@ -228,7 +230,12 @@ export function GamePlayView({
           cardIndices={flightIndices}
           targetSide={flightSide}
           flightKey={flightKey}
-          onFlightComplete={releaseVisibleScores}
+          onTokenLaunch={revealCard}
+          onTokenLand={landScorePoints}
+          onFlightComplete={() => {
+            revealAllCards()
+            releaseVisibleScores()
+          }}
         />
         {finishedRecap.isRecapReady && (
           <GameFinishedPanel
@@ -247,6 +254,9 @@ export function GamePlayView({
             round={round}
             timerSettings={gameState.timerSettings}
             isUserTurn={canGiveClue || canGuess}
+            clueSelection={canGiveClue
+              ? { selectedCount: draftIndices.length, minCardsPerClue: round.rules.minCardsPerClue }
+              : undefined}
             className={cn(!isTimelineVisible && 'lg:max-w-[calc(100%-3rem)]')}
           />
         )}
@@ -282,6 +292,7 @@ export function GamePlayView({
             round={round}
             selectedIndices={canGiveClue ? draftIndices : round.currentClue?.wordIndices ?? []}
             isSelectable={canGiveClue && !isCluePending}
+            heldIndices={heldIndices}
             onToggle={handleToggleCard}
             className="order-2 lg:col-start-2 lg:row-start-1"
           />

@@ -1,15 +1,12 @@
 import type { Difficulty, GameRules, PlayMode } from '../types'
-import { Input } from '@clueless/ui/components/primitives/input'
-import { Label } from '@clueless/ui/components/primitives/label'
 import { Switch } from '@clueless/ui/components/primitives/switch'
-import { Tooltip, TooltipContent, TooltipTrigger } from '@clueless/ui/components/primitives/tooltip'
-import { cn } from '@clueless/ui/lib/utils'
 import {
   MAX_ATTEMPTS_COUNT,
   MAX_CARDS_PER_CLUE,
   MIN_ATTEMPTS_COUNT,
   MIN_CARDS_PER_CLUE,
 } from '../types'
+import { NumberStepper, SegmentedControl, SettingRow } from './lobby-setting-controls'
 
 interface LobbyRulesSettingsPanelProps {
   rules: GameRules
@@ -17,11 +14,28 @@ interface LobbyRulesSettingsPanelProps {
   isDisabled?: boolean
 }
 
-const DIFFICULTY_OPTIONS: { value: Difficulty, label: string, description: string, example: string }[] = [
-  { value: 'easy', label: 'Facile', description: 'Les agents voient la première et la dernière lettre du mot.', example: 'S _ _ _ _ _ T' },
-  { value: 'medium', label: 'Moyen', description: 'Les agents voient seulement la première lettre du mot.', example: 'S _ _ _ _ _ _' },
-  { value: 'hard', label: 'Difficile', description: 'Les agents ne voient que le nombre de lettres.', example: '_ _ _ _ _ _ _' },
-]
+const PLAY_MODE_OPTIONS = [
+  { value: 'teams', label: 'Équipes' },
+  { value: 'coop', label: 'Coop à deux' },
+] as const satisfies readonly { value: PlayMode, label: string }[]
+
+const DIFFICULTY_OPTIONS = [
+  { value: 'easy', label: 'Facile' },
+  { value: 'medium', label: 'Moyen' },
+  { value: 'hard', label: 'Difficile' },
+] as const satisfies readonly { value: Difficulty, label: string }[]
+
+/** What the agents see of a 7-letter word, per difficulty */
+const DIFFICULTY_EXAMPLES: Record<Difficulty, string> = {
+  easy: 'S _ _ _ _ _ T',
+  medium: 'S _ _ _ _ _ _',
+  hard: '_ _ _ _ _ _ _',
+}
+
+const PLAY_MODE_HINTS: Record<PlayMode, string> = {
+  teams: 'Deux équipes, chacune avec son espion. Vol possible après un échec.',
+  coop: 'Deux joueurs, un score commun. L’espion change à chaque tour.',
+}
 
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value))
 
@@ -30,116 +44,70 @@ export function LobbyRulesSettingsPanel({
   onRulesChange,
   isDisabled = false,
 }: LobbyRulesSettingsPanelProps) {
-  const handleNumberChange = (key: 'attemptsCount' | 'minCardsPerClue', rawValue: string, min: number, max: number): void => {
-    const parsed = Number.parseInt(rawValue, 10)
-    if (Number.isNaN(parsed))
-      return
-    onRulesChange({ ...rules, [key]: clamp(parsed, min, max) })
-  }
+  const playMode = rules.playMode ?? 'teams'
 
-  const handlePlayModeChange = (playMode: PlayMode): void => {
+  const handlePlayModeChange = (nextPlayMode: PlayMode): void => {
     onRulesChange({
       ...rules,
-      playMode,
-      spyRotation: playMode === 'coop' ? true : rules.spyRotation,
+      playMode: nextPlayMode,
+      spyRotation: nextPlayMode === 'coop' ? true : rules.spyRotation,
     })
   }
 
   return (
-    <div className="flex flex-col gap-3 rounded-md border border-primary-border px-3 py-3">
-      <div className="flex flex-col gap-1.5">
-        <span className="text-sm font-medium">Mode de jeu</span>
-        <div className="flex gap-2" role="radiogroup" aria-label="Mode de jeu">
-          {([
-            { value: 'teams', label: 'Équipes' },
-            { value: 'coop', label: 'Coop' },
-          ] as const).map(option => (
-            <button
-              key={option.value}
-              type="button"
-              role="radio"
-              aria-checked={(rules.playMode ?? 'teams') === option.value}
-              disabled={isDisabled}
-              onClick={() => handlePlayModeChange(option.value)}
-              className={cn(
-                'flex-1 rounded-md border border-primary-border px-2 py-1 text-sm transition-colors',
-                (rules.playMode ?? 'teams') === option.value ? 'bg-blue-dark text-white' : 'bg-white hover:bg-muted',
-              )}
-            >
-              {option.label}
-            </button>
-          ))}
-        </div>
+    <div className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <SegmentedControl label="Mode de jeu" options={PLAY_MODE_OPTIONS} value={playMode} onChange={handlePlayModeChange} disabled={isDisabled} />
+        <p className="text-xs text-muted-foreground">{PLAY_MODE_HINTS[playMode]}</p>
       </div>
 
-      <div className="flex items-center justify-between gap-4">
-        <Label htmlFor="rules-attempts-count" className="text-sm font-medium">Essais par indice</Label>
-        <Input
-          id="rules-attempts-count"
-          type="number"
+      <div className="flex flex-col gap-1">
+        <span className="text-sm font-medium">Difficulté</span>
+        <SegmentedControl
+          label="Difficulté"
+          options={DIFFICULTY_OPTIONS}
+          value={rules.difficulty}
+          onChange={difficulty => onRulesChange({ ...rules, difficulty })}
+          disabled={isDisabled}
+        />
+        <p className="text-xs text-muted-foreground">
+          Les agents voient
+          {' '}
+          <span className="font-mono font-bold tracking-wider text-primary-foreground">{DIFFICULTY_EXAMPLES[rules.difficulty]}</span>
+        </p>
+      </div>
+
+      <SettingRow label="Essais par indice">
+        <NumberStepper
+          label="Essais par indice"
+          value={rules.attemptsCount}
           min={MIN_ATTEMPTS_COUNT}
           max={MAX_ATTEMPTS_COUNT}
-          className="w-16"
-          value={rules.attemptsCount}
-          onChange={event => handleNumberChange('attemptsCount', event.target.value, MIN_ATTEMPTS_COUNT, MAX_ATTEMPTS_COUNT)}
+          onChange={value => onRulesChange({ ...rules, attemptsCount: clamp(value, MIN_ATTEMPTS_COUNT, MAX_ATTEMPTS_COUNT) })}
           disabled={isDisabled}
         />
-      </div>
+      </SettingRow>
 
-      <div className="flex items-center justify-between gap-4">
-        <Label htmlFor="rules-min-cards" className="text-sm font-medium">Cartes minimum par indice</Label>
-        <Input
-          id="rules-min-cards"
-          type="number"
+      <SettingRow label="Cartes minimum">
+        <NumberStepper
+          label="Cartes minimum par indice"
+          value={rules.minCardsPerClue}
           min={MIN_CARDS_PER_CLUE}
           max={MAX_CARDS_PER_CLUE}
-          className="w-16"
-          value={rules.minCardsPerClue}
-          onChange={event => handleNumberChange('minCardsPerClue', event.target.value, MIN_CARDS_PER_CLUE, MAX_CARDS_PER_CLUE)}
+          onChange={value => onRulesChange({ ...rules, minCardsPerClue: clamp(value, MIN_CARDS_PER_CLUE, MAX_CARDS_PER_CLUE) })}
           disabled={isDisabled}
         />
-      </div>
+      </SettingRow>
 
-      <div className="flex flex-col gap-1.5">
-        <span className="text-sm font-medium">Difficulté</span>
-        <div className="flex gap-2" role="radiogroup" aria-label="Difficulté">
-          {DIFFICULTY_OPTIONS.map(option => (
-            <Tooltip key={option.value}>
-              <TooltipTrigger asChild>
-                <button
-                  type="button"
-                  role="radio"
-                  aria-checked={rules.difficulty === option.value}
-                  aria-description={option.description}
-                  disabled={isDisabled}
-                  onClick={() => onRulesChange({ ...rules, difficulty: option.value })}
-                  className={cn(
-                    'flex-1 rounded-md border border-primary-border px-2 py-1 text-sm transition-colors',
-                    rules.difficulty === option.value ? 'bg-blue-dark text-white' : 'bg-white hover:bg-muted',
-                  )}
-                >
-                  {option.label}
-                </button>
-              </TooltipTrigger>
-              <TooltipContent className="flex max-w-56 flex-col items-center gap-1 text-center">
-                <span>{option.description}</span>
-                <span className="font-mono font-bold tracking-wider">{option.example}</span>
-              </TooltipContent>
-            </Tooltip>
-          ))}
-        </div>
-      </div>
-
-      {(rules.playMode ?? 'teams') !== 'coop' && (
-        <div className="flex items-center justify-between gap-4">
-          <Label htmlFor="rules-spy-rotation" className="text-sm font-medium">Rotation de l&apos;espion</Label>
+      {playMode !== 'coop' && (
+        <SettingRow label={<label htmlFor="rules-spy-rotation">Rotation de l&apos;espion</label>}>
           <Switch
             id="rules-spy-rotation"
             checked={rules.spyRotation}
             onCheckedChange={checked => onRulesChange({ ...rules, spyRotation: checked })}
             disabled={isDisabled}
           />
-        </div>
+        </SettingRow>
       )}
     </div>
   )

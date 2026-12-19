@@ -302,6 +302,32 @@ describe('GamesController (e2e)', () => {
       expect(res.body.currentRound.scores.red).toBeGreaterThanOrEqual(40)
     })
 
+    it('should give coop agents every attempt before failing the clue', async () => {
+      const createRes = await api().post('/games').send({ pseudo: 'CoopSpy' })
+      const coopGameId: string = createRes.body.game.id
+      const coopSpyId: string = createRes.body.playerId
+      const rulesRes = await api()
+        .patch(`/games/${coopGameId}/creator/rules`)
+        .send({ ...DEFAULT_RULES, attemptsCount: 3, playMode: 'coop', creatorToken: createRes.body.creatorToken })
+      expect(rulesRes.status).toBe(200)
+      const coopAgentId = await joinGame(coopGameId, 'CoopAgent')
+      await api().patch(`/games/${coopGameId}/players/me/spy`).set('X-Player-Id', coopSpyId)
+      const startRes = await api().post(`/games/${coopGameId}/rounds/start`).set('X-Player-Id', coopSpyId).send({ wordCount: 25 })
+      expect(startRes.status).toBe(201)
+
+      const coopGame = { gameId: coopGameId, roundId: startRes.body.currentRound.id } as PlayingGame
+      expect((await giveClue(coopGame, coopSpyId, [0, 1], 'Liens')).status).toBe(201)
+
+      const firstMiss = await submitGuess(coopGame, coopAgentId, 'lions')
+      expect(firstMiss.body.currentRound).toMatchObject({ phase: 'GUESS', currentClue: { attemptsRemaining: 2 } })
+      const secondMiss = await submitGuess(coopGame, coopAgentId, 'liane')
+      expect(secondMiss.body.currentRound).toMatchObject({ phase: 'GUESS', currentClue: { attemptsRemaining: 1 } })
+
+      const lastMiss = await submitGuess(coopGame, coopAgentId, 'liste')
+      expect(lastMiss.body.currentRound.phase).toBe('CLUE')
+      expect(lastMiss.body.currentRound.resolvedClues.at(-1)).toMatchObject({ outcome: 'failed', validatedBy: null })
+    })
+
     it('should open the steal when an operative passes', async () => {
       const game = await setupPlayingGame()
       await giveClue(game, game.redSpyId, [0, 1], 'liens')

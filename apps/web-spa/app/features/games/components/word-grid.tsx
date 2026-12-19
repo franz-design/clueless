@@ -2,11 +2,15 @@ import type { RoundState, Side } from '../types'
 import { cn } from '@clueless/ui/lib/utils'
 import { WordCard } from './word-card'
 
+const NO_HELD_INDICES: number[] = []
+
 export interface WordGridProps {
   round: RoundState
   /** Indices to emphasize: the spymaster draft, or the clue being guessed */
   selectedIndices: number[]
   isSelectable: boolean
+  /** Validated cards still shown neutral while their score token is about to leave */
+  heldIndices?: number[]
   onToggle?: (wordIndex: number) => void
   className?: string
 }
@@ -15,11 +19,15 @@ export function WordGrid({
   round,
   selectedIndices,
   isSelectable,
+  heldIndices = NO_HELD_INDICES,
   onToggle,
   className,
 }: WordGridProps) {
+  const heldIndexSet = new Set(heldIndices)
   const validatedSideByIndex = new Map<number, Side>(
-    round.validatedCards.map(card => [card.wordIndex, card.side]),
+    round.validatedCards
+      .filter(card => !heldIndexSet.has(card.wordIndex))
+      .map(card => [card.wordIndex, card.side]),
   )
   const selectedIndexSet = new Set(selectedIndices)
 

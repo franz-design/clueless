@@ -10,6 +10,11 @@ Project history, newest first.
 - The end-of-game recap opens in a white modal after the gauge fills, and can be reopened from the header.
 - Added a two-player cooperative mode: shared score, no steal, spy rotation always on.
 - In-game rules panel.
+- 2026-12-19 — Score feedback reworked: thicker gauges (dark recessed track, white hatched fill, quarter marks, white score badge with hard shadow). Each `+2` pops over its card (card bounce and outline burst) before flying to the top of the fill. On landing there is a white shockwave, the gauge rises by 2, the badge bounces and a `+N` floats up; the letter bonus arrives last as its own `+N`. The guess panel fits on one row: pattern, Proposer and Passer side by side, with the secret word and wrong guesses on a small line below.
+- 2026-12-19 — The spy's form fits on one row (word field and Valider). The selected-card count moved to the turn bar (« Sélectionnez encore N cartes »).
+- 2026-12-19 — Fix: in coop, a wrong guess no longer fails the clue right away. The pair gets all `attemptsCount` attempts, as `docs/rules.md` says (covered by an e2e test). A wrong guess now shakes the pattern and flashes it red, the attempts counter bounces and turns red, and the wrong word pops in red before going grey.
+- 2026-12-19 — After a wrong guess, the focus goes back to the guess field so the next answer can be typed right away. When a clue is found or stolen, the cards take the winning color one by one, 200 ms apart, each at the moment its `+2` leaves it.
+- 2026-12-19 — Lobby reworked. A "next step" line tells each player what to do: pick a team, become spy, wait, or start. The teams sit side by side in cards styled like the in-game ones, with a spy seat that has its own « Devenir espion » button and a « (vous) » marker. The host gets a narrower settings column (Partie / Mots / Timer) with segmented controls and –/+ steppers, a preview of what agents see for each difficulty, and a start button that lists what is still missing. Guests see the settings as one line of chips, in a narrower layout. The start check now lives in `utils/lobby-status.ts` (unit-tested), and `can-start-game.ts` and `spy-designation.tsx` were removed.
 
 ## 2026-12-13
 

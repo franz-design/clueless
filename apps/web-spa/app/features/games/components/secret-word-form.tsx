@@ -2,7 +2,6 @@ import type { FormEvent } from 'react'
 import type { Difficulty } from '../types'
 import { Button } from '@clueless/ui/components/primitives/button'
 import { Input } from '@clueless/ui/components/primitives/input'
-import { Label } from '@clueless/ui/components/primitives/label'
 import { useState } from 'react'
 import { SECRET_WORD_MAX_LENGTH } from '../types'
 import { buildHintPattern, findSecretWordDraftError } from '../utils/secret-word'
@@ -37,37 +36,33 @@ export function SecretWordForm({
     setSecretWord('')
   }
 
+  const isSelectionComplete = selectedCount >= minCardsPerClue
+
   return (
-    <form className="flex flex-col gap-3 rounded-lg border border-primary-border bg-white p-4 shadow-sm" onSubmit={handleSubmit}>
-      <p className="text-sm">
-        <span className="font-bold tabular-nums">{selectedCount}</span>
-        {` carte${selectedCount > 1 ? 's' : ''} sélectionnée${selectedCount > 1 ? 's' : ''} (minimum ${minCardsPerClue})`}
-      </p>
-      <div className="flex flex-wrap items-end gap-4">
-        <div className="flex min-w-[180px] flex-grow flex-col gap-1.5">
-          <Label htmlFor="secret-word">Mot secret</Label>
-          <Input
-            id="secret-word"
-            value={secretWord}
-            onChange={event => setSecretWord(event.target.value.trimStart())}
-            placeholder="Ex : océan"
-            autoComplete="off"
-            maxLength={SECRET_WORD_MAX_LENGTH}
-            disabled={isPending}
-          />
-        </div>
-        <Button type="submit" disabled={isPending || Boolean(draftError)} className="shrink-0">
-          Valider l&apos;indice
-        </Button>
-      </div>
+    <form className="flex flex-wrap items-center justify-center gap-x-3 gap-y-2 rounded-lg border border-primary-border bg-white px-3 py-2.5 shadow-sm" onSubmit={handleSubmit}>
+      <Input
+        id="secret-word"
+        aria-label="Mot secret"
+        value={secretWord}
+        onChange={event => setSecretWord(event.target.value.trimStart())}
+        placeholder="Mot secret (ex : océan)"
+        autoComplete="off"
+        maxLength={SECRET_WORD_MAX_LENGTH}
+        disabled={isPending}
+        className="h-9 min-w-[180px] flex-1"
+      />
+      <Button type="submit" size="sm" disabled={isPending || Boolean(draftError)} className="shrink-0">
+        Valider l&apos;indice
+      </Button>
       {hasTypedWord && !draftError && (
-        <div className="flex items-center gap-2 text-sm text-muted-foreground">
+        <div className="flex basis-full items-center justify-center gap-2 text-xs text-muted-foreground">
           <span>Les agents verront :</span>
           <HintPattern pattern={buildHintPattern({ secretWord, difficulty })} size="sm" />
         </div>
       )}
-      {(hasTypedWord || selectedCount > 0) && draftError && (
-        <p className="text-sm text-destructive">{draftError}</p>
+      {/* The missing-cards count lives in the turn indicator; only word errors show here. */}
+      {hasTypedWord && isSelectionComplete && draftError && (
+        <p className="basis-full text-center text-xs text-destructive">{draftError}</p>
       )}
     </form>
   )

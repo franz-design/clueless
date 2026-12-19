@@ -1,7 +1,6 @@
 import type { AppliedCustomWordPool, GameWordPackSlug, SelectableGameWordPackSlug } from '../types'
 import { Button } from '@clueless/ui/components/primitives/button'
-import { Label } from '@clueless/ui/components/primitives/label'
-import { BookOpenIcon, ChevronDownIcon } from '@clueless/ui/icons'
+import { ChevronDownIcon, ListPlusIcon } from '@clueless/ui/icons'
 import { cn } from '@clueless/ui/lib/utils'
 import { useState } from 'react'
 import { GAME_WORD_PACK_OPTIONS } from '../types'
@@ -39,46 +38,49 @@ export function LobbyWordPackPanel({
     writeStoredCustomWords(nextWords)
   }
 
+  const isCustom = customPool !== null
+
   return (
-    <div className="flex flex-col gap-2 border border-primary-border py-3 px-3 rounded-md">
-      <div className="flex items-center gap-2 text-sm font-medium">
-        <BookOpenIcon className="w-4 h-4 shrink-0 text-muted-foreground" />
-        <Label htmlFor="lobby-word-pack" className="text-sm font-medium">
-          Thématique des mots
-        </Label>
-      </div>
-      <div className="relative">
-        <select
-          id="lobby-word-pack"
-          className={cn(
-            'w-full appearance-none rounded-md border border-input bg-background px-3 py-2 pr-10 text-sm',
-            'ring-offset-background focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-          )}
-          value={wordPack}
-          onChange={(e) => {
-            onWordPackChange(e.target.value as GameWordPackSlug)
-          }}
+    <div className="flex flex-col gap-1.5">
+      <div className="flex items-center gap-2">
+        <div className="relative min-w-0 flex-1">
+          <select
+            id="lobby-word-pack"
+            aria-label="Thématique des mots"
+            className={cn(
+              'h-8 w-full appearance-none rounded-md border border-primary-border bg-primary pl-2.5 pr-8 text-sm font-medium',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              isCustom && 'text-muted-foreground',
+            )}
+            value={isCustom ? '' : wordPack}
+            onChange={(e) => {
+              onWordPackChange(e.target.value as GameWordPackSlug)
+            }}
+          >
+            {isCustom && <option value="" disabled>Liste personnalisée</option>}
+            {GAME_WORD_PACK_OPTIONS.map(option => (
+              <option key={option.slug} value={option.slug}>
+                {option.label}
+              </option>
+            ))}
+          </select>
+          <ChevronDownIcon
+            aria-hidden="true"
+            className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
+          />
+        </div>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className={cn('h-8 shrink-0 py-0', isCustom && 'border-blue-dark text-blue-dark')}
+          onClick={handleOpenDialog}
         >
-          {GAME_WORD_PACK_OPTIONS.map(option => (
-            <option key={option.slug} value={option.slug}>
-              {option.label}
-            </option>
-          ))}
-        </select>
-        <ChevronDownIcon
-          aria-hidden="true"
-          className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground"
-        />
+          <ListPlusIcon />
+          {isCustom ? 'Modifier' : 'Perso'}
+        </Button>
       </div>
-      <Button
-        type="button"
-        variant={customPool !== null ? 'default' : 'outline'}
-        className="w-full"
-        onClick={handleOpenDialog}
-      >
-        Liste custom
-      </Button>
-      {customPool !== null && (
+      {isCustom && (
         <p className="text-xs text-muted-foreground">
           {formatCustomPoolSummary(customPool)}
         </p>
