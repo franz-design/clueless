@@ -13,6 +13,7 @@ Project history, newest first.
 - When a game ends, its creator also gets a « Nouvelle partie » button below the word grid, besides the one in the recap modal.
 - Pseudos are capped at 14 characters, in the API (`PSEUDO_MAX_LENGTH`, unit-tested; contract specs now run with the unit tests) and in the create and join forms.
 - While the spy picks cards, the turn bar reads « Sélectionnez au moins N cartes » until the minimum is reached, instead of counting down the missing cards.
+- Logo refined: in the icon (and favicon), the blank now sits at the bottom of the red tile with an even margin, its bottom corners rounded to follow the tile; the red « u » of the wordmark takes the same rounded shape. Its bottom lines up with the text baseline. All `assets/logo*` files, the app logo and both favicons are regenerated (hand-drawn 16 px kept).
 
 ## 2026-12-19
 
