@@ -2,6 +2,7 @@ import type { FormEvent } from 'react'
 import type { CurrentClue, RoundPhase, Side } from '../types'
 import { Button } from '@clueless/ui/components/primitives/button'
 import { cn } from '@clueless/ui/lib/utils'
+import { Eye, EyeOff, Search } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { countHiddenLetters, fillHintPattern } from '../utils/secret-word'
 import { HintPattern } from './hint-pattern'
@@ -12,13 +13,14 @@ const SIDE_LABELS: Record<Side, string> = {
   coop: 'coop',
 }
 
-const STEAL_BANNER_STYLES: Record<Side, string> = {
-  red: 'bg-red text-white',
-  blue: 'bg-blue text-white',
-  coop: 'bg-blue text-white',
+const STEAL_BADGE_STYLES: Record<Side, string> = {
+  red: 'bg-red',
+  blue: 'bg-blue',
+  coop: 'bg-blue',
 }
 
 const NON_LETTER = /\P{L}/gu
+const NO_CLUE_WORDS: string[] = []
 
 /**
  * Counts wrong guesses seen since mount, so each new miss replays the shake.
@@ -36,6 +38,8 @@ function useMissCount(wrongGuessCount: number): number {
 
 export interface GuessPanelProps {
   clue: CurrentClue
+  /** Labels of the clue's cards, recalled in the header like the spy's form. */
+  clueWords?: string[]
   phase: Exclude<RoundPhase, 'CLUE'>
   currentTurn: Side
   canGuess: boolean
@@ -47,6 +51,7 @@ export interface GuessPanelProps {
 
 export function GuessPanel({
   clue,
+  clueWords = NO_CLUE_WORDS,
   phase,
   currentTurn,
   canGuess,
@@ -58,50 +63,46 @@ export function GuessPanel({
   const stealingSide: Side = currentTurn === 'red' ? 'blue' : 'red'
   const wrongGuesses = clue.guesses.filter(submittedGuess => !submittedGuess.isCorrect)
 
-  const hasFooter = Boolean(clue.secretWord) || wrongGuesses.length > 0
   const missCount = useMissCount(wrongGuesses.length)
   const hasMissed = missCount > 0
   const lastWrongGuess = wrongGuesses.at(-1)
 
+  const attemptsLabel = `${clue.attemptsRemaining} essai${clue.attemptsRemaining > 1 ? 's' : ''}`
+
   return (
-    <div className="relative flex flex-col items-center gap-2 rounded-lg border border-primary-border bg-white px-3 pt-3 pb-2.5 shadow-sm">
-      {phase === 'STEAL'
-        ? (
-            <p className={cn('w-full rounded-md px-3 py-1 text-center text-xs font-bold', STEAL_BANNER_STYLES[stealingSide])}>
-              {`Vol de l'équipe ${SIDE_LABELS[stealingSide]} : un seul essai !`}
-            </p>
-          )
-        : (
-            <span
-              key={missCount}
-              className={cn(
-                'absolute -top-2.5 right-3 rounded-full border bg-white px-2 py-0.5 text-[11px] font-bold tabular-nums',
-                hasMissed ? 'score-bump border-red text-red' : 'border-primary-border text-muted-foreground',
+    <div className="flex flex-col gap-2.5 rounded-2xl bg-[#1E2A3B] px-4 py-3 text-white">
+      <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
+        <div className="flex flex-wrap items-center gap-2 text-[13px] text-[#AEC0E0]">
+          {clue.secretWord
+            ? <SecretWordReveal secretWord={clue.secretWord} />
+            : (
+                <span className="inline-flex items-center gap-1.5 font-extrabold tracking-[0.08em] text-white uppercase">
+                  <Search className="size-4 text-[#F0506F]" strokeWidth={2.4} aria-hidden />
+                  {canGuess ? 'À vous de deviner' : 'Mot à trouver'}
+                </span>
               )}
-            >
-              {`${clue.attemptsRemaining} essai${clue.attemptsRemaining > 1 ? 's' : ''}`}
-            </span>
+          {clueWords.length > 0 && (
+            <>
+              <span>pour</span>
+              <ul className="flex flex-wrap gap-1.5" aria-label="Cartes de l'indice">
+                {clueWords.map(word => (
+                  <li key={word} className="rounded-md border border-[#536782] px-2 py-0.5 text-xs font-extrabold tracking-wide text-[#C5D2E6] uppercase">
+                    {word}
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
+        </div>
 
-      <div className={cn('w-full', hasMissed && (missCount % 2 === 1 ? 'guess-miss' : 'guess-miss-alt'))}>
-        {canGuess
-          ? <PatternGuessForm pattern={clue.pattern} onSubmit={onSubmit} onPass={onPass} isPending={isPending} missCount={missCount} />
-          : <HintPattern pattern={clue.pattern} />}
-      </div>
-      <p className="sr-only" aria-live="polite">
-        {hasMissed && lastWrongGuess ? `Raté : ${lastWrongGuess.guess}` : ''}
-      </p>
-
-      {hasFooter && (
-        <div className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-xs">
-          {clue.secretWord && <SecretWordReveal secretWord={clue.secretWord} />}
+        <div className="flex flex-wrap items-center gap-2">
           {wrongGuesses.length > 0 && (
-            <ul className="flex flex-wrap justify-center gap-1" aria-label="Mauvaises propositions">
+            <ul className="flex flex-wrap items-center gap-1.5 text-[13px]" aria-label="Mauvaises propositions">
               {wrongGuesses.map(wrongGuess => (
                 <li
                   key={`${wrongGuess.playerId}-${wrongGuess.guess}-${wrongGuess.phase}`}
                   className={cn(
-                    'rounded bg-muted px-1.5 py-0.5 text-muted-foreground line-through',
+                    'rounded-md bg-[#36465E] px-2 py-0.5 text-[#AEC0E0] line-through',
                     hasMissed && wrongGuess === lastWrongGuess && 'guess-miss-chip',
                   )}
                   title={wrongGuess.playerName}
@@ -111,8 +112,34 @@ export function GuessPanel({
               ))}
             </ul>
           )}
+          {phase === 'STEAL'
+            ? (
+                <span className={cn('rounded-full px-2.5 py-0.5 text-[13px] font-extrabold whitespace-nowrap', STEAL_BADGE_STYLES[stealingSide])}>
+                  {`Vol de l'équipe ${SIDE_LABELS[stealingSide]} · un seul essai`}
+                </span>
+              )
+            : (
+                <span
+                  key={missCount}
+                  className={cn(
+                    'rounded-full px-2.5 py-0.5 text-[13px] font-extrabold whitespace-nowrap tabular-nums',
+                    hasMissed ? 'score-bump bg-red text-white' : 'bg-[#36465E] text-white',
+                  )}
+                >
+                  {attemptsLabel}
+                </span>
+              )}
         </div>
-      )}
+      </div>
+
+      <div className={cn('w-full', hasMissed && (missCount % 2 === 1 ? 'guess-miss' : 'guess-miss-alt'))}>
+        {canGuess
+          ? <PatternGuessForm pattern={clue.pattern} onSubmit={onSubmit} onPass={onPass} isPending={isPending} missCount={missCount} />
+          : <HintPattern pattern={clue.pattern} className="text-[#1E2A3B]" />}
+      </div>
+      <p className="sr-only" aria-live="polite">
+        {hasMissed && lastWrongGuess ? `Raté : ${lastWrongGuess.guess}` : ''}
+      </p>
       {isCoop && phase === 'GUESS' && (
         <p className="sr-only">Mode coopératif : pas de vol après un échec.</p>
       )}
@@ -122,23 +149,24 @@ export function GuessPanel({
 
 function SecretWordReveal({ secretWord }: { secretWord: string }) {
   const [isRevealed, setIsRevealed] = useState(false)
+  const Icon = isRevealed ? Eye : EyeOff
 
   return (
-    <p>
-      Votre mot :
-      {' '}
-      <button
-        type="button"
-        className="font-bold tracking-widest"
-        onMouseEnter={() => setIsRevealed(true)}
-        onMouseLeave={() => setIsRevealed(false)}
-        onFocus={() => setIsRevealed(true)}
-        onBlur={() => setIsRevealed(false)}
-        aria-label={isRevealed ? `Mot secret : ${secretWord}` : 'Survolez pour révéler le mot secret'}
-      >
+    <button
+      type="button"
+      className="inline-flex cursor-pointer items-center gap-1.5 font-extrabold tracking-[0.08em] text-white uppercase"
+      onMouseEnter={() => setIsRevealed(true)}
+      onMouseLeave={() => setIsRevealed(false)}
+      onFocus={() => setIsRevealed(true)}
+      onBlur={() => setIsRevealed(false)}
+      aria-label={isRevealed ? `Mot secret : ${secretWord}` : 'Survolez pour révéler le mot secret'}
+    >
+      <Icon className="size-4 text-[#F0506F]" strokeWidth={2.4} aria-hidden />
+      Votre mot
+      <span className="min-w-[6ch] rounded-md bg-[#283850] px-2 py-0.5 tracking-[0.12em]">
         {isRevealed ? secretWord : '••••••'}
-      </button>
-    </p>
+      </span>
+    </button>
   )
 }
 
@@ -180,7 +208,7 @@ function PatternGuessForm({ pattern, onSubmit, onPass, isPending, missCount }: P
   return (
     <form className="flex w-full flex-wrap items-center justify-center gap-x-3 gap-y-2" onSubmit={handleSubmit}>
       <div className="relative">
-        <HintPattern pattern={pattern} typedLetters={typedLetters} isFocused={isFocused} />
+        <HintPattern pattern={pattern} typedLetters={typedLetters} isFocused={isFocused} className="text-[#1E2A3B]" />
         <input
           ref={inputRef}
           aria-label="Votre proposition"
@@ -197,14 +225,19 @@ function PatternGuessForm({ pattern, onSubmit, onPass, isPending, missCount }: P
           disabled={isPending}
         />
       </div>
-      <div className="flex items-center gap-1.5">
-        <Button type="submit" size="sm" disabled={isPending || !isComplete}>
+      <div className="flex items-center gap-2">
+        <Button type="submit" variant="red" disabled={isPending || !isComplete} className="h-10 px-5 text-[15px]">
           Proposer
         </Button>
         {onPass && (
-          <Button type="button" variant="ghost" size="sm" onClick={onPass} disabled={isPending}>
+          <button
+            type="button"
+            onClick={onPass}
+            disabled={isPending}
+            className="inline-flex min-h-10 cursor-pointer items-center px-2 text-sm font-semibold text-[#AEC0E0] underline underline-offset-4 hover:text-white disabled:opacity-50"
+          >
             Passer
-          </Button>
+          </button>
         )}
       </div>
     </form>

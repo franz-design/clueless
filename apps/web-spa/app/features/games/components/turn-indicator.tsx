@@ -50,9 +50,8 @@ function getPhaseMessage(round: RoundState): string {
 }
 
 function getClueSelectionMessage({ selectedCount, minCardsPerClue }: ClueSelectionProgress): string {
-  const missingCount = minCardsPerClue - selectedCount
-  if (missingCount > 0)
-    return `Sélectionnez encore ${missingCount} carte${missingCount > 1 ? 's' : ''}`
+  if (selectedCount < minCardsPerClue)
+    return `Sélectionnez au moins ${minCardsPerClue} carte${minCardsPerClue > 1 ? 's' : ''}`
   return `${selectedCount} cartes sélectionnées`
 }
 
@@ -94,7 +93,7 @@ export function TurnIndicator({
   return (
     <div
       className={cn(
-        'relative flex flex-wrap items-center justify-between gap-3 rounded-lg p-4 text-white overflow-hidden',
+        'relative flex flex-wrap items-center justify-between gap-3 rounded-lg px-4 py-3 text-white overflow-hidden',
         SIDE_BG_CLASSES[displayedSide],
         className,
       )}

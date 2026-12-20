@@ -10,7 +10,20 @@ export interface WordCardProps {
   isSelected: boolean
   isSelectable: boolean
   onToggle?: (wordIndex: number) => void
+  /** `sm` is for small illustrations, such as the home page rules. */
+  size?: 'md' | 'sm'
   className?: string
+}
+
+const SIZE_HEIGHT_STYLES: Record<NonNullable<WordCardProps['size']>, string> = {
+  // Shorter on short screens (13" laptops), so the whole play scene fits without scrolling.
+  md: 'h-20 [@media(max-height:820px)]:h-[76px]',
+  sm: 'h-14',
+}
+
+const SIZE_FACE_STYLES: Record<NonNullable<WordCardProps['size']>, string> = {
+  md: 'p-3 text-sm',
+  sm: 'p-1 text-xs',
 }
 
 const VALIDATED_FACE_STYLES: Record<Side, string> = {
@@ -36,6 +49,7 @@ export function WordCard({
   isSelected,
   isSelectable,
   onToggle,
+  size = 'md',
   className,
 }: WordCardProps) {
   const isClickable = isSelectable && validatedBy == null
@@ -55,7 +69,8 @@ export function WordCard({
     <div className="group relative" data-word-index={wordIndex}>
       <div
         className={cn(
-          'pointer-events-none absolute left-[4px] top-[4px] z-0 h-20 w-full rounded-[12px] border',
+          'pointer-events-none absolute left-[4px] top-[4px] z-0 w-full rounded-[12px] border',
+          SIZE_HEIGHT_STYLES[size],
           validatedBy ? VALIDATED_LAYER_UNDER_STYLES[validatedBy] : LAYER_UNDER_STYLES,
         )}
         aria-hidden
@@ -66,7 +81,9 @@ export function WordCard({
         aria-pressed={isClickable ? isSelected : undefined}
         onClick={handleToggle}
         className={cn(
-          'relative z-10 flex h-20 w-full flex-col items-center justify-center rounded-lg border p-3 text-center text-sm font-bold transition-all duration-200',
+          'relative z-10 flex w-full flex-col items-center justify-center rounded-lg border text-center font-bold transition-all duration-200',
+          SIZE_HEIGHT_STYLES[size],
+          SIZE_FACE_STYLES[size],
           getFaceStyles(),
           isClickable ? 'cursor-pointer hover:bg-white' : 'cursor-default',
           className,

@@ -6,7 +6,7 @@ import { User2Icon } from '@clueless/ui/icons'
 import { cn } from '@clueless/ui/lib/utils'
 import { QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo } from 'react'
-import { isRouteErrorResponse, Link, Links, Meta, Outlet, Scripts, ScrollRestoration } from 'react-router'
+import { isRouteErrorResponse, Link, Links, Meta, Outlet, Scripts, ScrollRestoration, useLocation } from 'react-router'
 import { Toaster } from 'sonner'
 import { GamePendingPlayersDropdown } from '@/features/games/components/game-pending-players-dropdown'
 import { useGameSession } from '@/features/games/hooks/use-game-session'
@@ -14,6 +14,7 @@ import { useGameWebSocket } from '@/features/games/hooks/use-game-websocket'
 import { createGamesApiClient } from '@/features/games/utils/games-api'
 import { queryClient } from '@/lib/query-client'
 import ogImageSrc from './assets/images/capture.png'
+import logoSrc from './assets/images/logo.svg'
 import { HeaderRightProvider, useHeaderRightContent } from './contexts/header-right-context'
 import useTheme from './hooks/useTheme'
 import '@clueless/ui/globals.css'
@@ -27,6 +28,8 @@ client.setConfig({
 })
 
 export const links: Route.LinksFunction = () => [
+  { rel: 'icon', href: '/favicon.ico', sizes: '48x48' },
+  { rel: 'icon', href: '/favicon.svg', type: 'image/svg+xml' },
   { rel: 'preconnect', href: 'https://fonts.googleapis.com' },
   {
     rel: 'preconnect',
@@ -52,21 +55,16 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <title>clueless</title>
         <meta charSet="utf-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1" />
-        <meta name="author" content="Lonestone" />
-        <meta
-          name="keywords"
-          content="Lonestone, platform, create, share, ideas"
-        />
 
         <meta
           name="description"
-          content="Clueless. Codenames à l'envers : retrouve le mot secret qui relie les cartes."
+          content="Clueless. Un mot relie les cartes. À vous de le trouver."
         />
         <meta property="og:type" content="website" />
         <meta property="og:title" content="clueless" />
         <meta
           property="og:description"
-          content="Clueless. Codenames à l'envers : retrouve le mot secret qui relie les cartes."
+          content="Clueless. Un mot relie les cartes. À vous de le trouver."
         />
         <meta property="og:image" content={ogImageUrl} />
         <meta property="og:image:alt" content="clueless" />
@@ -75,7 +73,7 @@ export function Layout({ children }: { children: React.ReactNode }) {
         <meta name="twitter:title" content="clueless" />
         <meta
           name="twitter:description"
-          content="Clueless. Codenames à l'envers : retrouve le mot secret qui relie les cartes."
+          content="Clueless. Un mot relie les cartes. À vous de le trouver."
         />
         <meta name="twitter:image" content={ogImageUrl} />
         <Meta />
@@ -99,6 +97,9 @@ export function Layout({ children }: { children: React.ReactNode }) {
 
 function AppHeader() {
   const headerRight = useHeaderRightContent()
+  const { pathname } = useLocation()
+  // The home page shows the logo large in its own hero.
+  const isHome = pathname === '/'
   const { playerName, gameId, playerId, creatorToken, isCreator, hasSession, isAdminSpectator } = useGameSession()
 
   const shouldFetchGameState = Boolean(gameId && playerId)
@@ -157,15 +158,14 @@ function AppHeader() {
     : null
 
   return (
-    <Header left={headerLeft} right={headerRight}>
-      <Link
-        to="/"
-        className="text-xl font-bold tracking-tight transition-colors"
-      >
-        <div className="flex items-center justify-between gap-4 py-2 px-6 bg-white border rounded-xl shadow-[4px_4px_0px_0px_#AEC0E0] -rotate-2">
-          <span className="rotate-2">clueless</span>
-        </div>
-      </Link>
+    <Header left={headerLeft} right={headerRight} className={cn(isHome && 'min-h-[52px]')}>
+      {isHome
+        ? null
+        : (
+            <Link to="/" aria-label="Clueless, accueil" className="flex items-center py-2">
+              <img src={logoSrc} alt="clueless" className="h-9 w-auto" />
+            </Link>
+          )}
     </Header>
   )
 }

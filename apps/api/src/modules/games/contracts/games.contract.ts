@@ -33,6 +33,8 @@ export const MAX_ATTEMPTS_COUNT = 5
 export const MIN_CARDS_PER_CLUE = 2
 export const MAX_CARDS_PER_CLUE = 9
 export const SECRET_WORD_MAX_LENGTH = 50
+/** Longest pseudo a player may pick, so names fit the team cards. */
+export const PSEUDO_MAX_LENGTH = 14
 export const SECRET_WORD_MIN_LETTERS = 5
 export const WINNING_SCORE = 40
 export const MAX_SCORED_LETTERS = 12
@@ -49,7 +51,7 @@ export const gameRulesSchema = z.object({
 })
 
 export const createGameSchema = z.object({
-  pseudo: z.string().min(1).max(100),
+  pseudo: z.string().min(1).max(PSEUDO_MAX_LENGTH),
   isPublic: z.boolean().optional(),
   maxPlayers: z.number().int().min(2).max(16).optional(),
 }).meta({
@@ -60,7 +62,7 @@ export const createGameSchema = z.object({
 export type CreateGameInput = z.infer<typeof createGameSchema>
 
 export const joinGameSchema = z.object({
-  pseudo: z.string().min(1).max(100),
+  pseudo: z.string().min(1).max(PSEUDO_MAX_LENGTH),
 }).meta({
   title: 'JoinGameSchema',
   description: 'Schema for joining a game',

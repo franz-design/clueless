@@ -2,6 +2,18 @@
 
 Project history, newest first.
 
+## 2026-12-20
+
+- New logo: « cl⌴eless », with the « u » drawn as a red blank with short square edges, plus a favicon of that blank in white on red (`assets/logo*.svg`, `public/favicon.svg` and `favicon.ico`, with a hand-drawn 16 px version). The header shows the logo on its own (the old tilted white card is gone), except on the home page.
+- Home page reworked: large logo, tagline, and side-by-side « Créer une partie » (red) and « Rejoindre une partie » buttons. Below them, a dark « Comment on joue » panel walks through three illustrated steps (PLAGE, SOLEIL, GLACE → VACANCES), built from the real `WordCard` and `HintPattern`, and links to the full rules dialog. `WordCard` takes a `size` prop, `GameRulesDialog` an optional `trigger`, and `DEFAULT_GAME_RULES` mirrors the API defaults. The leftover Lonestone meta tags are gone.
+- The spy's form is now a dark « Mot secret » panel: it recalls the selected cards, shows the typed word large, then the pattern agents will see (drawn as the logo's blanks) and the points at stake (« +14 pts si trouvé »). `SecretWordForm` takes `selectedWords` instead of `selectedCount`, and `computeCluePoints` (unit-tested) mirrors the API scoring.
+- The play scene fits a 13" laptop screen (about 1512 × 735) without scrolling: the spy form is two rows (pattern preview and points moved up beside the selected cards), word cards are 76 px tall instead of 80 on screens under 820 px high, and the turn bar and scene gaps are tighter.
+- The guess panel (agents guessing, and the spy watching their clue) matches the spy's form: a dark panel whose header recalls the clue's cards (« pour PLAGE SOLEIL GLACE »), the wrong guesses and the attempts left (or the steal badge in the stealing side's color), with the pattern and a red « Proposer » below. The spy reveals their word by hovering « Votre mot ». `GuessPanel` takes `clueWords`.
+- The score gauge shows the target as « OBJECTIF » over a bold number, and the current score as an outlined white pill that rides on the level.
+- When a game ends, its creator also gets a « Nouvelle partie » button below the word grid, besides the one in the recap modal.
+- Pseudos are capped at 14 characters, in the API (`PSEUDO_MAX_LENGTH`, unit-tested; contract specs now run with the unit tests) and in the create and join forms.
+- While the spy picks cards, the turn bar reads « Sélectionnez au moins N cartes » until the minimum is reached, instead of counting down the missing cards.
+
 ## 2026-12-19
 
 - Secret words need at least 5 letters. Agents can pass. The author sees their word only by hovering it, never in the timeline.

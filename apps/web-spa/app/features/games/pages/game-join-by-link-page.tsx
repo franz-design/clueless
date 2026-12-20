@@ -17,9 +17,10 @@ import {
   createGamesApiClient,
   useGameSession,
 } from '../index'
+import { PSEUDO_MAX_LENGTH } from '../types'
 
 const joinGameSchema = z.object({
-  pseudo: z.string().min(1, 'Le pseudo est requis').max(100, 'Maximum 100 caractères'),
+  pseudo: z.string().min(1, 'Le pseudo est requis').max(PSEUDO_MAX_LENGTH, `Maximum ${PSEUDO_MAX_LENGTH} caractères`),
 })
 
 type JoinGameFormData = z.infer<typeof joinGameSchema>
@@ -87,6 +88,7 @@ export default function GameJoinByLinkPage() {
                       id="pseudo"
                       {...field}
                       placeholder="Votre pseudo"
+                      maxLength={PSEUDO_MAX_LENGTH}
                       autoComplete="username"
                       disabled={isPending}
                       autoFocus

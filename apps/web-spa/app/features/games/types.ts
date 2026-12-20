@@ -58,8 +58,19 @@ export const MAX_ATTEMPTS_COUNT = 5
 export const MIN_CARDS_PER_CLUE = 2
 export const MAX_CARDS_PER_CLUE = 9
 export const SECRET_WORD_MAX_LENGTH = 50
+/** Mirrors the API: longest pseudo a player may pick. */
+export const PSEUDO_MAX_LENGTH = 14
 export const SECRET_WORD_MIN_LETTERS = 5
 export const WINNING_SCORE = 40
+
+/** Mirrors the API's `DEFAULT_GAME_RULES` (`game-core.logic.ts`): rules of a new game before the host tunes them. */
+export const DEFAULT_GAME_RULES: GameRules = {
+  attemptsCount: 3,
+  difficulty: 'medium',
+  minCardsPerClue: 2,
+  spyRotation: false,
+  playMode: 'teams',
+}
 export const MAX_SCORED_LETTERS = 12
 
 export interface GameRules {

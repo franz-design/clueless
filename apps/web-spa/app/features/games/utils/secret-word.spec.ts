@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { buildHintPattern, countHiddenLetters, fillHintPattern, findSecretWordDraftError } from './secret-word'
+import { buildHintPattern, computeCluePoints, countHiddenLetters, fillHintPattern, findSecretWordDraftError } from './secret-word'
 
 describe('countHiddenLetters', () => {
   it('counts only the boxes left to fill', () => {
@@ -56,5 +56,16 @@ describe('findSecretWordDraftError', () => {
   it('rejects a grid label ignoring case and accents', () => {
     expect(findSecretWordDraftError({ words: inputWords, selectedCount: 2, minCardsPerClue: 2, secretWord: 'POMME' }))
       .toBe('Le mot ne doit pas être dans la grille')
+  })
+})
+
+describe('computeCluePoints', () => {
+  it('gives 2 points per card plus 1 per letter, hyphens excluded', () => {
+    expect(computeCluePoints({ cardCount: 3, secretWord: 'vacances' })).toBe(14)
+    expect(computeCluePoints({ cardCount: 2, secretWord: 'arc-en-ciel' })).toBe(13)
+  })
+
+  it('counts at most 12 letters', () => {
+    expect(computeCluePoints({ cardCount: 2, secretWord: 'anticonstitutionnellement' })).toBe(16)
   })
 })

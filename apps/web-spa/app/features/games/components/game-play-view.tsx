@@ -4,7 +4,7 @@ import type { GameTimelineSidebarProps } from './game-timeline-sidebar'
 import { Button } from '@clueless/ui/components/primitives/button'
 import { Card, CardContent, CardHeader, CardTitle } from '@clueless/ui/components/primitives/card'
 import { cn } from '@clueless/ui/lib/utils'
-import { MessageCircle } from 'lucide-react'
+import { MessageCircle, RotateCcw } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { useFinishedRecap } from '../hooks/use-finished-recap'
 import { useHeldCardReveals } from '../hooks/use-held-card-reveals'
@@ -186,6 +186,8 @@ export function GamePlayView({
   const turnKey = buildTurnKey(round)
   const draftIndices = draft.turnKey === turnKey ? draft.indices : []
   const winningScore = round.winningScore
+  const canRestart = !isReadOnly && isCreator
+  const showRestartBelowGrid = isFinished && canRestart && Boolean(onRestart) && finishedRecap.isRecapReady
 
   const handleToggleCard = (wordIndex: number): void => {
     const nextIndices = draftIndices.includes(wordIndex)
@@ -225,7 +227,7 @@ export function GamePlayView({
       mainClassName="items-center overflow-auto p-4"
       timelineSidebarProps={timelineSidebarProps}
     >
-      <div className="flex w-full max-w-8xl flex-col gap-6">
+      <div className="flex w-full max-w-8xl flex-col gap-4">
         <ScoreFlightLayer
           cardIndices={flightIndices}
           targetSide={flightSide}
@@ -241,7 +243,7 @@ export function GamePlayView({
           <GameFinishedPanel
             gameState={gameState}
             round={round}
-            canRestart={!isReadOnly && isCreator}
+            canRestart={canRestart}
             isOpen={isRecapDialogOpen}
             onOpenChange={onRecapOpenChange ?? finishedRecap.setIsRecapOpen}
             onRestart={onRestart}
@@ -263,7 +265,7 @@ export function GamePlayView({
 
         <div
           className={cn(
-            'grid w-full grid-cols-1 gap-4 lg:gap-x-3 lg:gap-y-6',
+            'grid w-full grid-cols-1 gap-4 lg:gap-x-3 lg:gap-y-4',
             isCoop
               ? 'lg:grid-cols-[18%_minmax(0,1fr)]'
               : 'lg:grid-cols-[16%_minmax(0,1fr)_16%]',
@@ -303,7 +305,7 @@ export function GamePlayView({
                   {canGiveClue && onGiveClue && (
                     <SecretWordForm
                       words={round.words}
-                      selectedCount={draftIndices.length}
+                      selectedWords={draftIndices.map(index => round.words[index])}
                       minCardsPerClue={round.rules.minCardsPerClue}
                       difficulty={round.rules.difficulty}
                       onSubmit={secretWord => onGiveClue({ wordIndices: draftIndices, secretWord })}
@@ -315,6 +317,7 @@ export function GamePlayView({
                     <GuessPanel
                       key={turnKey}
                       clue={round.currentClue}
+                      clueWords={round.currentClue.wordIndices.map(index => round.words[index])}
                       phase={round.phase}
                       currentTurn={round.currentTurn}
                       canGuess={canGuess && Boolean(onSubmitGuess)}
@@ -327,6 +330,19 @@ export function GamePlayView({
                 </div>
               )
             : null}
+          {showRestartBelowGrid && (
+            <div className="order-3 flex justify-center lg:col-start-2 lg:row-start-2">
+              <Button
+                variant="red"
+                className="h-11 gap-2 px-6"
+                onClick={onRestart}
+                disabled={isRestartPending}
+              >
+                <RotateCcw className="size-4" aria-hidden />
+                {isRestartPending ? 'Chargement...' : 'Nouvelle partie'}
+              </Button>
+            </div>
+          )}
           {!isCoop && (
             <TeamPlayersCard
               side="blue"

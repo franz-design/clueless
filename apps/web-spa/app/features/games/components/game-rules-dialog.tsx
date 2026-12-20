@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { GameRules } from '../types'
 import { Button } from '@clueless/ui/components/primitives/button'
 import {
@@ -18,25 +19,31 @@ import { SECRET_WORD_MIN_LETTERS, WINNING_SCORE } from '../types'
 
 export interface GameRulesDialogProps {
   rules: GameRules
+  /** Element that opens the dialog. Defaults to the round help icon button with its tooltip. */
+  trigger?: ReactNode
 }
 
-export function GameRulesDialog({ rules }: GameRulesDialogProps) {
+export function GameRulesDialog({ rules, trigger }: GameRulesDialogProps) {
   const isCoop = rules.playMode === 'coop'
 
   return (
     <Dialog>
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <DialogTrigger asChild>
-            <Button type="button" variant="outline" size="icon" aria-label="Règles de la partie">
-              <CircleHelp className="size-4" />
-            </Button>
-          </DialogTrigger>
-        </TooltipTrigger>
-        <TooltipContent>
-          Règles de la partie
-        </TooltipContent>
-      </Tooltip>
+      {trigger
+        ? <DialogTrigger asChild>{trigger}</DialogTrigger>
+        : (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <DialogTrigger asChild>
+                  <Button type="button" variant="outline" size="icon" aria-label="Règles de la partie">
+                    <CircleHelp className="size-4" />
+                  </Button>
+                </DialogTrigger>
+              </TooltipTrigger>
+              <TooltipContent>
+                Règles de la partie
+              </TooltipContent>
+            </Tooltip>
+          )}
       <DialogContent className="max-h-[85vh] overflow-auto">
         <DialogHeader>
           <DialogTitle>Règles</DialogTitle>

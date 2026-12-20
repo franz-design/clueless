@@ -37,6 +37,7 @@ const configUnit: Config = {
     '^.+\\.service\\.spec\\.ts$',
     '^.+\\.processor\\.spec\\.ts$',
     '^.+\\.logic\\.spec\\.ts$',
+    '^.+\\.contract\\.spec\\.ts$',
   ],
   setupFilesAfterEnv: [
     '<rootDir>/test/test.setup.ts',

@@ -2,6 +2,8 @@ import { Button } from '@clueless/ui/components/primitives/button'
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@clueless/ui/components/primitives/card'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
+import logoSrc from '@/assets/images/logo.svg'
+import { HowToPlayPanel } from '../components/how-to-play-panel'
 import { fetchPublicOngoingGames } from '../index'
 
 export default function GameHomePage() {
@@ -11,61 +13,40 @@ export default function GameHomePage() {
   })
 
   return (
-    <div className="w-full flex flex-col gap-8 items-center justify-start px-12 pt-[60px] pb-[100px]">
-      <Card className="w-full max-w-5xl">
-        <CardHeader>
-          <CardTitle>Le principe</CardTitle>
-          <CardDescription>
-            Codenames à l'envers : l'espion choisit plusieurs cartes de la grille et un mot secret qui les relie.
-            Son équipe doit retrouver ce mot à partir de sa longueur et, selon la difficulté, de quelques lettres.
-            Si elle échoue, l'équipe adverse a une chance de le voler. La première équipe à 40 points gagne.
-            À deux, un mode coopératif permet de viser le même score ensemble, sans vol.
-          </CardDescription>
-        </CardHeader>
-      </Card>
+    <div className="w-full flex flex-col items-center gap-14 px-4 pt-0 pb-24 sm:px-6">
+      <header className="flex flex-col items-center gap-6 text-center">
+        <h1>
+          <img src={logoSrc} alt="clueless" className="h-11 w-auto sm:h-14" />
+        </h1>
+        <p className="max-w-[560px] text-[17px] leading-snug text-primary-foreground">
+          Un mot relie les cartes. À vous de le trouver.
+        </p>
+        <div className="mt-2 flex flex-wrap justify-center gap-5">
+          <Button asChild variant="red" size="lg" className="h-[52px] px-8 text-base">
+            <Link to="/games/new">Créer une partie</Link>
+          </Button>
+          <Button asChild size="lg" className="h-[52px] bg-white px-8 text-base hover:bg-white">
+            <Link to="/games/join">Rejoindre une partie</Link>
+          </Button>
+        </div>
+      </header>
 
-      <div className="w-full max-w-5xl flex flex-col gap-8 lg:flex-row">
-        <Card className="w-full lg:flex-1 lg:basis-0">
-          <CardHeader>
-            <CardTitle>Nouvelle partie</CardTitle>
-            <CardDescription>
-              Créez une partie et partagez le code avec vos amis
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button asChild className="w-full" size="lg">
-              <Link to="/games/new">Créer une partie</Link>
-            </Button>
-          </CardContent>
-        </Card>
-
-        <Card className="w-full lg:flex-1 lg:basis-0">
-          <CardHeader>
-            <CardTitle>Rejoindre une partie</CardTitle>
-            <CardDescription>
-              Entrez le code de la partie pour rejoindre
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <Button asChild className="w-full" size="lg">
-              <Link to="/games/join">Rejoindre une partie</Link>
-            </Button>
-          </CardContent>
-        </Card>
+      <div className="w-full max-w-5xl">
+        <HowToPlayPanel />
       </div>
 
       <Card className="w-full max-w-5xl">
         <CardHeader>
           <CardTitle>Parties publiques en cours</CardTitle>
           <CardDescription>
-            Rejoignez une partie publique ouverte
+            Rejoignez une partie ouverte à tous
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           {isLoading && <p className="text-sm text-muted-foreground">Chargement...</p>}
           {isError && <p className="text-sm text-destructive">Impossible de charger les parties publiques.</p>}
           {!isLoading && !isError && (publicGames?.length ?? 0) === 0 && (
-            <p className="text-sm text-muted-foreground">Aucune partie publique en cours.</p>
+            <p className="text-sm text-muted-foreground">Aucune partie publique pour l’instant. Créez la vôtre et ouvrez-la à tous.</p>
           )}
           {(publicGames ?? []).map((game) => {
             const isFull = game.currentPlayersCount >= game.maxPlayers

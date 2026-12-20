@@ -1,5 +1,5 @@
 import type { Difficulty } from '../types'
-import { SECRET_WORD_MIN_LETTERS } from '../types'
+import { MAX_SCORED_LETTERS, SECRET_WORD_MIN_LETTERS } from '../types'
 
 const HIDDEN_LETTER = '_'
 const HYPHEN = '-'
@@ -42,6 +42,18 @@ export function countHiddenLetters(pattern: string): number {
 
 export function countSecretWordLetters(secretWord: string): number {
   return secretWord.trim().replaceAll(HYPHEN, '').length
+}
+
+interface ComputeCluePointsInput {
+  cardCount: number
+  secretWord: string
+}
+
+/**
+ * Points a found or stolen clue earns. Mirrors the API's `computeCluePoints` (`game-core.logic.ts`).
+ */
+export function computeCluePoints({ cardCount, secretWord }: ComputeCluePointsInput): number {
+  return cardCount * 2 + Math.min(countSecretWordLetters(secretWord), MAX_SCORED_LETTERS)
 }
 
 interface FillHintPatternInput {

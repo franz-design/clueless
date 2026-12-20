@@ -21,9 +21,10 @@ import {
   PENDING_REDIRECT_KEY,
   useGameSession,
 } from '../index'
+import { PSEUDO_MAX_LENGTH } from '../types'
 
 const createGameSchema = z.object({
-  pseudo: z.string().min(1, 'Le pseudo est requis').max(100, 'Maximum 100 caractères'),
+  pseudo: z.string().min(1, 'Le pseudo est requis').max(PSEUDO_MAX_LENGTH, `Maximum ${PSEUDO_MAX_LENGTH} caractères`),
   isPublic: z.boolean(),
   maxPlayers: z.coerce.number().int().min(2, 'Minimum 2 joueurs').max(16, 'Maximum 16 joueurs'),
 })
@@ -100,6 +101,7 @@ export default function GameCreatePage() {
                       id="pseudo"
                       {...field}
                       placeholder="Votre pseudo"
+                      maxLength={PSEUDO_MAX_LENGTH}
                       autoComplete="username"
                       disabled={isPending}
                     />
