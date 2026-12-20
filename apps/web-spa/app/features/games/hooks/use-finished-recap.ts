@@ -1,5 +1,5 @@
 import type { RoundState, Side } from '../types'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { GAUGE_FILL_DURATION_MS } from '../components/score-gauge'
 
 const EMPTY_SCORES: Record<Side, number> = { red: 0, blue: 0, coop: 0 }
@@ -28,29 +28,30 @@ export function useFinishedRecap({
 } {
   const [isRecapReady, setIsRecapReady] = useState(false)
   const [isRecapOpen, setIsRecapOpen] = useState(false)
-  const hasSeenPlay = useRef(false)
+  /** True once the game was seen in play, so the recap waits for the gauge to fill. */
+  const [hasSeenPlay, setHasSeenPlay] = useState(false)
   const actualScores = round?.scores ?? EMPTY_SCORES
   const isScoreSettled = areScoresEqual(visibleScores, actualScores)
 
+  // Reset while the game is in play, during render rather than in an effect.
+  if (!isFinished && (isRecapReady || isRecapOpen || !hasSeenPlay)) {
+    setIsRecapReady(false)
+    setIsRecapOpen(false)
+    setHasSeenPlay(true)
+  }
+
   useEffect(() => {
-    if (!isFinished) {
-      hasSeenPlay.current = true
-      setIsRecapReady(false)
-      setIsRecapOpen(false)
-      return
-    }
-
-    if (!isScoreSettled)
+    if (!isFinished || !isScoreSettled)
       return
 
-    const delayMs = hasSeenPlay.current ? GAUGE_FILL_DURATION_MS : 0
+    const delayMs = hasSeenPlay ? GAUGE_FILL_DURATION_MS : 0
     const timeoutId = window.setTimeout(() => {
       setIsRecapReady(true)
       setIsRecapOpen(true)
     }, delayMs)
 
     return () => window.clearTimeout(timeoutId)
-  }, [isFinished, isScoreSettled])
+  }, [isFinished, isScoreSettled, hasSeenPlay])
 
   return { isRecapReady, isRecapOpen, setIsRecapOpen }
 }

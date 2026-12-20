@@ -660,7 +660,7 @@ describe('GamesController (e2e)', () => {
     })
 
     it('should mix selected lists with custom words', async () => {
-      const { gameId, playerId } = await createReadyGame('ListPlusCustom')
+      const { gameId, playerId } = await createReadyGame('ListCustom')
       const customWords = Array.from({ length: 25 }, (_, i) => `HouseWord${i}`)
 
       const startRes = await supertest(context.app.getHttpServer())
