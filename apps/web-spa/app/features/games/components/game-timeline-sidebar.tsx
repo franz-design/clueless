@@ -1,5 +1,6 @@
 import type { TimelineItem } from '../types'
 import { Button } from '@clueless/ui/components/primitives/button'
+import { cn } from '@clueless/ui/lib/utils'
 import { ChevronRight } from 'lucide-react'
 import { useEffect, useRef } from 'react'
 import { GameChatInput } from './game-chat-input'
@@ -38,7 +39,7 @@ export function GameTimelineSidebar({
   return (
     <aside
       id={id}
-      className={`hidden h-full min-h-0 w-72 flex-col border-1 rounded-lg mr-4 mt-4 bg-muted/20 lg:flex ${className ?? ''}`}
+      className={cn('hidden h-full min-h-0 w-72 flex-col border-1 rounded-lg mr-4 mt-4 bg-muted/20 lg:flex', className)}
       aria-label="Historique et chat"
     >
       <div className="flex items-center justify-between gap-2 border-b px-3 py-2">

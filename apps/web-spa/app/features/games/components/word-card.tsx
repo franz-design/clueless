@@ -17,13 +17,24 @@ export interface WordCardProps {
 
 const SIZE_HEIGHT_STYLES: Record<NonNullable<WordCardProps['size']>, string> = {
   // Shorter on short screens (13" laptops), so the whole play scene fits without scrolling.
-  md: 'h-20 [@media(max-height:820px)]:h-[76px]',
+  // Phones get compact cards, so the grid and the action panel share one screen.
+  md: 'h-14 sm:h-16 lg:h-20 lg:[@media(max-height:820px)]:h-[76px]',
   sm: 'h-14',
 }
 
 const SIZE_FACE_STYLES: Record<NonNullable<WordCardProps['size']>, string> = {
-  md: 'p-3 text-sm',
+  md: 'p-1 sm:p-2 sm:text-sm lg:p-3',
   sm: 'p-1 text-xs',
+}
+
+/** On phones a card is about 60px wide: the longer the longest word, the smaller the text. */
+function readPhoneTextStyle(word: string): string {
+  const longestToken = Math.max(...word.split(/\s+/).map(token => token.length))
+  if (longestToken >= 9)
+    return 'max-sm:text-[10px]'
+  if (longestToken >= 7)
+    return 'max-sm:text-[11px]'
+  return 'max-sm:text-xs'
 }
 
 const VALIDATED_FACE_STYLES: Record<Side, string> = {
@@ -84,12 +95,13 @@ export function WordCard({
           'relative z-10 flex w-full flex-col items-center justify-center rounded-lg border text-center font-bold transition-all duration-200',
           SIZE_HEIGHT_STYLES[size],
           SIZE_FACE_STYLES[size],
+          size === 'md' && readPhoneTextStyle(word),
           getFaceStyles(),
           isClickable ? 'cursor-pointer hover:bg-white' : 'cursor-default',
           className,
         )}
       >
-        <span className="line-clamp-3 leading-tight break-words">{word}</span>
+        <span lang="fr" className="line-clamp-3 leading-tight break-words max-sm:hyphens-auto">{word}</span>
       </button>
     </div>
   )

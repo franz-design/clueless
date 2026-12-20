@@ -61,17 +61,18 @@ export function TeamPlayersCard({
       side={side}
       score={score}
       winningScore={winningScore}
+      className="max-lg:min-h-24"
     />
   )
 
   return (
     <Card className={cn('flex h-full flex-col py-0 gap-0 overflow-hidden', SIDE_STYLES[side], className)}>
-      <CardHeader className={cn('px-3 py-3 w-full border-b border-primary-border', HEADER_STYLES[side])}>
+      <CardHeader className={cn('px-3 py-3 w-full border-b border-primary-border max-lg:hidden', HEADER_STYLES[side])}>
         <CardTitle className={cn('text-sm w-full text-center font-bold')}>
           {title}
         </CardTitle>
       </CardHeader>
-      <CardContent className="flex flex-1 flex-row items-stretch gap-2 px-3 pt-3 pb-3">
+      <CardContent className="flex flex-1 flex-row items-stretch gap-2 p-2 lg:px-3 lg:pt-3 lg:pb-3">
         {isGaugeOnStart && gauge}
         <div className={cn('flex min-w-0 flex-1 flex-col gap-2', isAlignedEnd && 'items-end')}>
           {spy && (
@@ -80,7 +81,7 @@ export function TeamPlayersCard({
                 Espion
               </p>
               <div className={cn('flex gap-0.5 flex-wrap items-start', isAlignedEnd && 'justify-end')}>
-                <p className={`truncate text-sm font-bold py-1 px-2 rounded-md ${USER_NAME_STYLES[side]}`}>{spy.name}</p>
+                <p className={`max-lg:max-w-full truncate text-xs font-bold py-0.5 px-1.5 rounded-md lg:text-sm lg:py-1 lg:px-2 ${USER_NAME_STYLES[side]}`}>{spy.name}</p>
               </div>
             </div>
           )}
@@ -91,12 +92,12 @@ export function TeamPlayersCard({
             <ul className={cn('flex gap-0.5 flex-wrap items-start', isAlignedEnd && 'justify-end')}>
               {operatives.length > 0
                 ? operatives.map(p => (
-                    <li key={p.id} className={`truncate text-sm font-bold py-1 px-2 rounded-md ${USER_NAME_STYLES[side]}`}>
+                    <li key={p.id} className={`max-lg:max-w-full truncate text-xs font-bold py-0.5 px-1.5 rounded-md lg:text-sm lg:py-1 lg:px-2 ${USER_NAME_STYLES[side]}`}>
                       {p.name}
                     </li>
                   ))
                 : (
-                    <li className="text-sm text-muted-foreground italic">
+                    <li className="text-xs text-muted-foreground italic lg:text-sm">
                       Aucun
                     </li>
                   )}

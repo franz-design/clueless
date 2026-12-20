@@ -33,7 +33,7 @@ export function WordGrid({
 
   return (
     <div
-      className={cn('grid w-full min-w-0 grid-cols-5 gap-2', className)}
+      className={cn('grid w-full min-w-0 grid-cols-5 gap-1.5 sm:gap-2', className)}
       role="grid"
       aria-label="Grille de mots"
       data-word-grid

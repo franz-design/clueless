@@ -224,10 +224,10 @@ export function GamePlayView({
       isTimelineVisible={isTimelineVisible}
       onHideTimeline={() => setIsTimelineVisible(false)}
       onShowTimeline={() => setIsTimelineVisible(true)}
-      mainClassName="items-center overflow-auto p-4"
+      mainClassName="items-center overflow-auto p-2 max-lg:overflow-visible sm:p-4"
       timelineSidebarProps={timelineSidebarProps}
     >
-      <div className="flex w-full max-w-8xl flex-col gap-4">
+      <div className="flex w-full max-w-8xl flex-col gap-3 lg:gap-4">
         <ScoreFlightLayer
           cardIndices={flightIndices}
           targetSide={flightSide}
@@ -265,7 +265,7 @@ export function GamePlayView({
 
         <div
           className={cn(
-            'grid w-full grid-cols-1 gap-4 lg:gap-x-3 lg:gap-y-4',
+            'grid w-full grid-cols-2 gap-x-2 gap-y-3 sm:gap-4 lg:gap-x-3 lg:gap-y-4',
             isCoop
               ? 'lg:grid-cols-[18%_minmax(0,1fr)]'
               : 'lg:grid-cols-[16%_minmax(0,1fr)_16%]',
@@ -278,7 +278,7 @@ export function GamePlayView({
                   players={gameState.players.filter(p => p.side === 'coop')}
                   score={visibleScores.coop ?? 0}
                   winningScore={winningScore}
-                  className="order-1 w-full lg:col-start-1 lg:row-start-1 lg:h-full"
+                  className="order-1 col-span-2 w-full lg:col-span-1 lg:col-start-1 lg:row-start-1 lg:h-full"
                 />
               )
             : (
@@ -296,12 +296,12 @@ export function GamePlayView({
             isSelectable={canGiveClue && !isCluePending}
             heldIndices={heldIndices}
             onToggle={handleToggleCard}
-            className="order-2 lg:col-start-2 lg:row-start-1"
+            className="order-3 col-span-2 lg:order-2 lg:col-span-1 lg:col-start-2 lg:row-start-1"
           />
 
           {(canGiveClue && onGiveClue) || (!isFinished && round.currentClue && round.phase !== 'CLUE')
             ? (
-                <div className="order-3 flex min-w-0 flex-col gap-6 lg:col-start-2 lg:row-start-2">
+                <div className="order-4 col-span-2 flex min-w-0 flex-col gap-6 max-lg:sticky max-lg:bottom-2 max-lg:z-20 lg:order-3 lg:col-span-1 lg:col-start-2 lg:row-start-2">
                   {canGiveClue && onGiveClue && (
                     <SecretWordForm
                       words={round.words}
@@ -331,7 +331,7 @@ export function GamePlayView({
               )
             : null}
           {showRestartBelowGrid && (
-            <div className="order-3 flex justify-center lg:col-start-2 lg:row-start-2">
+            <div className="order-4 col-span-2 flex justify-center lg:order-3 lg:col-span-1 lg:col-start-2 lg:row-start-2">
               <Button
                 variant="red"
                 className="h-11 gap-2 px-6"
@@ -349,7 +349,7 @@ export function GamePlayView({
               players={gameState.players.filter(p => p.side === 'blue')}
               score={visibleScores.blue ?? 0}
               winningScore={winningScore}
-              className="order-4 w-full lg:col-start-3 lg:row-start-1 lg:h-full"
+              className="order-2 w-full lg:order-4 lg:col-start-3 lg:row-start-1 lg:h-full"
             />
           )}
         </div>

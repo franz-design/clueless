@@ -13,7 +13,7 @@ export interface HintPatternProps {
 
 const BOX_SIZE_STYLES: Record<NonNullable<HintPatternProps['size']>, string> = {
   sm: 'h-7 w-6 text-sm',
-  md: 'h-10 w-8 text-lg',
+  md: 'h-9 w-7 text-base sm:h-10 sm:w-8 sm:text-lg',
 }
 
 export function HintPattern({ pattern, typedLetters = '', isFocused = false, size = 'md', className }: HintPatternProps) {

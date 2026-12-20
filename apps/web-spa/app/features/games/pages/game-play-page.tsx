@@ -1,6 +1,7 @@
 import { Button } from '@clueless/ui/components/primitives/button'
 import { toast } from '@clueless/ui/components/primitives/sonner'
 import { useMutation, useQuery } from '@tanstack/react-query'
+import { ListChecks } from 'lucide-react'
 import { useEffect, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { useHeaderRight } from '@/contexts/header-right-context'
@@ -8,6 +9,7 @@ import { GameHeaderLeaveButton } from '../components/game-header-leave-button'
 import { GameLobbyView } from '../components/game-lobby-view'
 import { GamePlayView } from '../components/game-play-view'
 import { GameRulesDialog } from '../components/game-rules-dialog'
+import { GameTimelineSheet } from '../components/game-timeline-sheet'
 import {
   adminUnwatchGame,
   createGamesApiClient,
@@ -112,19 +114,37 @@ export default function GamePlayPage() {
   const [isRecapReady, setIsRecapReady] = useState(false)
   const [isRecapOpen, setIsRecapOpen] = useState(false)
 
+  const isPlaying = Boolean(gameState && gameState.status !== 'LOBBY' && gameState.currentRound)
+  const { items: timelineItems, isLoading: timelineIsLoading, sendMessage: sendChatMessage, isSending: isSendingChat } = timeline
+
   useEffect(() => {
     if (gameId) {
       setRight(
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 lg:gap-2">
           {isRecapReady && (
             <Button
               type="button"
               variant="outline"
               size="sm"
+              className="max-lg:size-8 max-lg:px-0"
               onClick={() => setIsRecapOpen(true)}
+              aria-label="Récap de la partie"
             >
-              Récap de la partie
+              {/* Wrapped, so the button keeps its text padding on desktop (it pads less around a direct svg). */}
+              <span className="lg:hidden"><ListChecks aria-hidden /></span>
+              <span className="hidden lg:inline">Récap de la partie</span>
             </Button>
+          )}
+          {isPlaying && (
+            <GameTimelineSheet
+              className="lg:hidden"
+              items={timelineItems}
+              isLoading={timelineIsLoading}
+              onSendMessage={sendChatMessage}
+              isSending={isSendingChat}
+              currentPlayerId={playerId}
+              isChatDisabled={isAdminSpectator}
+            />
           )}
           {headerRules && <GameRulesDialog rules={headerRules} />}
           <GameHeaderLeaveButton
@@ -135,7 +155,7 @@ export default function GamePlayPage() {
       )
     }
     return () => setRight(null)
-  }, [gameId, headerRules, isRecapReady, leaveGame, isLeaving, setRight])
+  }, [gameId, headerRules, isRecapReady, leaveGame, isLeaving, setRight, isPlaying, timelineItems, timelineIsLoading, sendChatMessage, isSendingChat, playerId, isAdminSpectator])
 
   const { mutate: giveClue, isPending: isCluePending } = useMutation({
     mutationFn: ({ wordIndices, secretWord }: { wordIndices: number[], secretWord: string }) =>

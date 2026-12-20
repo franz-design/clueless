@@ -93,7 +93,7 @@ export function TurnIndicator({
   return (
     <div
       className={cn(
-        'relative flex flex-wrap items-center justify-between gap-3 rounded-lg px-4 py-3 text-white overflow-hidden',
+        'relative flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg px-3 py-2 text-white overflow-hidden lg:gap-3 lg:px-4 lg:py-3',
         SIDE_BG_CLASSES[displayedSide],
         className,
       )}
@@ -109,7 +109,7 @@ export function TurnIndicator({
         />
       )}
 
-      <span className="relative z-10 text-sm">
+      <span className="relative z-10 text-sm max-lg:empty:hidden">
         {isUserTurn && <span className="font-bold">C&apos;est à vous !</span>}
         {isUserTurn && clueSelection && (
           <span className="ml-2 rounded-full bg-white/20 px-2 py-0.5 text-xs font-bold tabular-nums">

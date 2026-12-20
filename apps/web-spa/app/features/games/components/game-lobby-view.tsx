@@ -167,6 +167,23 @@ export function GameLobbyView({ gameId, gameState, readOnly = false }: GameLobby
   const canStart = isCreator && startBlockers.length === 0
   const StepIcon = STEP_ICONS[lobbyStep.tone]
 
+  const startControls = (
+    <>
+      {startBlockers.some(blocker => blocker !== lobbyStep.message) && (
+        <ul className="flex flex-col gap-0.5 text-xs text-muted-foreground">
+          {startBlockers.map(blocker => <li key={blocker}>{`• ${blocker}`}</li>)}
+        </ul>
+      )}
+      <Button
+        onClick={() => startRound()}
+        disabled={!canStart || isStartingRound}
+        className="w-full"
+      >
+        {isStartingRound ? 'Démarrage...' : 'Démarrer la partie'}
+      </Button>
+    </>
+  )
+
   return (
     <div className="flex flex-col items-center">
       <div className={cn('flex w-full flex-col gap-4', isCreator ? 'max-w-5xl' : 'max-w-3xl')}>
@@ -254,23 +271,19 @@ export function GameLobbyView({ gameId, gameState, readOnly = false }: GameLobby
                   onApplyCustomPool={setCustomPool}
                 />
               </CardContent>
-              <div className="flex flex-col gap-2 border-t border-primary-border bg-primary/60 px-4 py-3">
-                {startBlockers.some(blocker => blocker !== lobbyStep.message) && (
-                  <ul className="flex flex-col gap-0.5 text-xs text-muted-foreground">
-                    {startBlockers.map(blocker => <li key={blocker}>{`• ${blocker}`}</li>)}
-                  </ul>
-                )}
-                <Button
-                  onClick={() => startRound()}
-                  disabled={!canStart || isStartingRound}
-                  className="w-full"
-                >
-                  {isStartingRound ? 'Démarrage...' : 'Démarrer la partie'}
-                </Button>
+              <div className="hidden flex-col gap-2 border-t border-primary-border bg-primary/60 px-4 py-3 lg:flex">
+                {startControls}
               </div>
             </Card>
           )}
         </div>
+
+        {/* On narrow screens the settings card ends far below: the start button stays pinned to the bottom. */}
+        {isCreator && (
+          <div className="sticky bottom-2 z-20 flex flex-col gap-2 rounded-xl border border-primary-border bg-primary px-4 py-3 shadow-[0_4px_16px_0_rgb(36_52_73/0.18)] lg:hidden">
+            {startControls}
+          </div>
+        )}
       </div>
     </div>
   )

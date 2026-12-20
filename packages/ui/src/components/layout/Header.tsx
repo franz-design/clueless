@@ -7,24 +7,34 @@ interface HeaderProps extends React.HTMLAttributes<HTMLElement> {
   right?: React.ReactNode
 }
 
+/**
+ * Below `lg`, the three slots sit in a grid row so they never overlap on narrow screens.
+ * From `lg` up, left and right float over the centred content.
+ */
 export function Header({ className, children, left, right, ...props }: HeaderProps) {
   return (
     <header
       className={cn(
-        'relative w-full flex justify-center p-4',
+        'relative grid w-full grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2 p-4 lg:flex lg:justify-center',
         className,
       )}
       {...props}
     >
       {left != null
         ? (
-            <div className="absolute left-4 top-1/2 flex -translate-y-1/2 items-center">
+            <div className="col-start-1 row-start-1 flex min-w-0 items-center justify-self-start lg:absolute lg:left-4 lg:top-1/2 lg:-translate-y-1/2">
               {left}
             </div>
           )
         : null}
-      {children}
-      {right != null ? <div className="absolute right-4 top-4">{right}</div> : null}
+      <div className="col-start-2 row-start-1">{children}</div>
+      {right != null
+        ? (
+            <div className="col-start-3 row-start-1 justify-self-end lg:absolute lg:right-4 lg:top-4">
+              {right}
+            </div>
+          )
+        : null}
     </header>
   )
 }

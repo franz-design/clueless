@@ -18,6 +18,7 @@ export function GameHeaderLeaveButton({ onLeave, isLeaving }: GameHeaderLeaveBut
         <Button
           variant="outline"
           size="icon"
+          className="max-lg:size-8"
           onClick={onLeave}
           disabled={isLeaving}
           aria-label="Quitter la partie"

@@ -46,7 +46,7 @@ export function SecretWordForm({
   }
 
   return (
-    <form className="flex flex-col gap-2.5 rounded-2xl bg-[#1E2A3B] px-4 py-3 text-white" onSubmit={handleSubmit}>
+    <form className="flex flex-col gap-2 rounded-2xl bg-[#1E2A3B] px-3 py-2.5 text-white sm:gap-2.5 sm:px-4 sm:py-3" onSubmit={handleSubmit}>
       <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
         <div className="flex flex-wrap items-center gap-2 text-[13px] text-[#AEC0E0]">
           <label htmlFor="secret-word" className="inline-flex items-center gap-1.5 font-extrabold tracking-[0.08em] text-white uppercase">
@@ -85,7 +85,7 @@ export function SecretWordForm({
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-3">
+      <div className="flex gap-2 sm:flex-wrap sm:gap-3">
         <input
           id="secret-word"
           value={secretWord}
@@ -99,14 +99,15 @@ export function SecretWordForm({
           aria-invalid={wordError ? true : undefined}
           aria-describedby="secret-word-feedback"
           className={cn(
-            'h-11 min-w-[200px] flex-1 rounded-[10px] border-2 bg-[#283850] px-4 text-xl font-extrabold tracking-[0.18em] text-white uppercase caret-red outline-none transition-colors',
+            'h-11 min-w-0 flex-1 rounded-[10px] border-2 bg-[#283850] px-3 text-lg font-extrabold tracking-[0.12em] text-white uppercase caret-red outline-none transition-colors sm:min-w-[200px] sm:px-4 sm:text-xl sm:tracking-[0.18em]',
             'placeholder:text-base placeholder:font-medium placeholder:tracking-normal placeholder:normal-case placeholder:text-[#849CBB]',
             'focus:border-[#AEC0E0] disabled:opacity-60',
             wordError ? 'border-[#F0506F] focus:border-[#F0506F]' : 'border-[#536782]',
           )}
         />
-        <Button type="submit" variant="red" disabled={isPending || Boolean(draftError)} className="h-11 shrink-0 px-5 text-[15px]">
-          Envoyer l’indice
+        <Button type="submit" variant="red" disabled={isPending || Boolean(draftError)} className="h-11 shrink-0 px-4 text-[15px] sm:px-5">
+          <span className="sm:hidden">Envoyer</span>
+          <span className="max-sm:hidden">Envoyer l’indice</span>
         </Button>
       </div>
     </form>

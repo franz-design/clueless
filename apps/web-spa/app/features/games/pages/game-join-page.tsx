@@ -57,7 +57,7 @@ export default function GameJoinPage() {
 
   return (
     <div className="flex flex-grow w-full min-h-full flex-col items-center justify-center p-4">
-      <div className="flex flex-col gap-6 max-w-md items-center justify-center">
+      <div className="flex w-full max-w-md flex-col gap-6 items-center justify-center">
         <div className="text-center">
           <h1 className="text-2xl font-bold tracking-tight">Rejoindre une partie</h1>
           <p className="mt-2 text-muted-foreground">
@@ -66,7 +66,7 @@ export default function GameJoinPage() {
         </div>
 
         <Form {...form}>
-          <form className="flex flex-col gap-6 w-md" onSubmit={form.handleSubmit(handleSubmit)}>
+          <form className="flex w-full flex-col gap-6" onSubmit={form.handleSubmit(handleSubmit)}>
             <FormField
               control={form.control}
               name="gameId"

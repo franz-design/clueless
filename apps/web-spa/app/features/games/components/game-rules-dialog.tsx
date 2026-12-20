@@ -34,7 +34,7 @@ export function GameRulesDialog({ rules, trigger }: GameRulesDialogProps) {
             <Tooltip>
               <TooltipTrigger asChild>
                 <DialogTrigger asChild>
-                  <Button type="button" variant="outline" size="icon" aria-label="Règles de la partie">
+                  <Button type="button" variant="outline" size="icon" className="max-lg:size-8" aria-label="Règles de la partie">
                     <CircleHelp className="size-4" />
                   </Button>
                 </DialogTrigger>

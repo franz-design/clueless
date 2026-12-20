@@ -70,7 +70,7 @@ export function GuessPanel({
   const attemptsLabel = `${clue.attemptsRemaining} essai${clue.attemptsRemaining > 1 ? 's' : ''}`
 
   return (
-    <div className="flex flex-col gap-2.5 rounded-2xl bg-[#1E2A3B] px-4 py-3 text-white">
+    <div className="flex flex-col gap-2 rounded-2xl bg-[#1E2A3B] px-3 py-2.5 text-white sm:gap-2.5 sm:px-4 sm:py-3">
       <div className="flex min-h-7 flex-wrap items-center justify-between gap-x-4 gap-y-1.5">
         <div className="flex flex-wrap items-center gap-2 text-[13px] text-[#AEC0E0]">
           {clue.secretWord
@@ -149,17 +149,32 @@ export function GuessPanel({
 
 function SecretWordReveal({ secretWord }: { secretWord: string }) {
   const [isRevealed, setIsRevealed] = useState(false)
+  const lastPointerTypeRef = useRef<string | null>(null)
   const Icon = isRevealed ? Eye : EyeOff
 
   return (
     <button
       type="button"
       className="inline-flex cursor-pointer items-center gap-1.5 font-extrabold tracking-[0.08em] text-white uppercase"
+      // Touch screens have no hover: a tap toggles the word, and the focus it brings is ignored.
+      onPointerDown={(event) => {
+        lastPointerTypeRef.current = event.pointerType
+      }}
+      onClick={() => {
+        if (lastPointerTypeRef.current === 'touch' || lastPointerTypeRef.current === 'pen')
+          setIsRevealed(previous => !previous)
+      }}
       onMouseEnter={() => setIsRevealed(true)}
       onMouseLeave={() => setIsRevealed(false)}
-      onFocus={() => setIsRevealed(true)}
-      onBlur={() => setIsRevealed(false)}
-      aria-label={isRevealed ? `Mot secret : ${secretWord}` : 'Survolez pour révéler le mot secret'}
+      onFocus={() => {
+        if (lastPointerTypeRef.current !== 'touch' && lastPointerTypeRef.current !== 'pen')
+          setIsRevealed(true)
+      }}
+      onBlur={() => {
+        lastPointerTypeRef.current = null
+        setIsRevealed(false)
+      }}
+      aria-label={isRevealed ? `Mot secret : ${secretWord}` : 'Survolez ou touchez pour révéler le mot secret'}
     >
       <Icon className="size-4 text-[#F0506F]" strokeWidth={2.4} aria-hidden />
       Votre mot

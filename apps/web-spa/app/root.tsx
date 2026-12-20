@@ -14,6 +14,7 @@ import { useGameWebSocket } from '@/features/games/hooks/use-game-websocket'
 import { createGamesApiClient } from '@/features/games/utils/games-api'
 import { queryClient } from '@/lib/query-client'
 import ogImageSrc from './assets/images/capture.png'
+import markSrc from './assets/images/logo-mark.svg'
 import logoSrc from './assets/images/logo.svg'
 import { HeaderRightProvider, useHeaderRightContent } from './contexts/header-right-context'
 import useTheme from './hooks/useTheme'
@@ -131,10 +132,10 @@ function AppHeader() {
 
   const headerLeft = displayName
     ? (
-        <span className="flex max-w-[min(28rem,calc(100vw-10rem))] items-center gap-2">
+        <span className="flex min-w-0 max-w-full items-center gap-2 lg:max-w-[min(28rem,calc(100vw-10rem))]">
           <span
             className={cn(
-              'flex min-w-0 max-w-[min(14rem,calc(100vw-12rem))] items-center gap-2 text-sm font-medium text-white rounded-full py-2 pl-3 pr-4',
+              'flex min-w-0 items-center gap-2 text-sm font-medium text-white rounded-full py-2 pl-3 pr-4 lg:max-w-[min(14rem,calc(100vw-12rem))]',
               playerStyle,
             )}
           >
@@ -157,13 +158,17 @@ function AppHeader() {
       )
     : null
 
+  const isCompactLogo = headerLeft != null || headerRight != null
+
   return (
     <Header left={headerLeft} right={headerRight} className={cn(isHome && 'min-h-[52px]')}>
       {isHome
         ? null
         : (
             <Link to="/" aria-label="Clueless, accueil" className="flex items-center py-2">
-              <img src={logoSrc} alt="clueless" className="h-9 w-auto" />
+              {/* With header actions on a narrow screen, only the mark fits between them. */}
+              {isCompactLogo && <img src={markSrc} alt="clueless" className="size-9 lg:hidden" />}
+              <img src={logoSrc} alt="clueless" className={cn('h-9 w-auto', isCompactLogo && 'hidden lg:block')} />
             </Link>
           )}
     </Header>
@@ -176,7 +181,7 @@ export default function App() {
       <TooltipProvider>
         <HeaderRightProvider>
           <AppHeader />
-          <main className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+          <main className="flex min-h-0 flex-1 flex-col overflow-y-auto max-lg:overflow-visible">
             <Outlet />
           </main>
         </HeaderRightProvider>
